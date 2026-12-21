@@ -1,0 +1,622 @@
+diff --git a/pc_port/config.cfg b/pc_port/config.cfg
+index 2bf0588..75d45c3 100644
+--- a/pc_port/config.cfg
++++ b/pc_port/config.cfg
+@@ -28,6 +28,12 @@ refresh_rate = 0
+ # Toggle at runtime with numpad 0. Game physics use real elapsed time so any cap is safe.
+ fps_cap = 30
+ 
++# Performance OSD: frame rate (FPS), average frame time and a 60-frame graph in
++# a screen corner. 0 = off, 1 = top-left, 2 = top-right, 3 = bottom-left,
++# 4 = bottom-right. Also in the launcher and the in-game quick menu
++# (Debug Actions > FPS Display).
++fps_display = 0
++
+ # Let fps_cap apply to screens that aren't gameplay: the main menu, the options
+ # screens (title and in-game), the map screens and the cursor puzzles. Those have
+ # nothing running underneath them, so there is nothing for a higher rate to
+diff --git a/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs b/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs
+index e339e3a..b1689eb 100644
+--- a/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs
++++ b/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs
+@@ -40,6 +40,9 @@ partial class Form1
+     private Label fpsLabel;
+     private ComboBox comboFps;
+ 
++    private Label lblPerfOsd;
++    private ComboBox comboPerfOsd;
++
+     private Label filteringLabel;
+     private ComboBox comboFiltering;
+     private ComboBox comboDithering;
+@@ -121,6 +124,8 @@ partial class Form1
+             this.fpsLabel = new System.Windows.Forms.Label();
+             this.chunksLabel = new System.Windows.Forms.Label();
+             this.comboFps = new System.Windows.Forms.ComboBox();
++            this.lblPerfOsd = new System.Windows.Forms.Label();
++            this.comboPerfOsd = new System.Windows.Forms.ComboBox();
+             this.filteringLabel = new System.Windows.Forms.Label();
+             this.comboFiltering = new System.Windows.Forms.ComboBox();
+             this.comboDithering = new System.Windows.Forms.ComboBox();
+@@ -327,7 +332,8 @@ partial class Form1
+             this.comboPillarbox.Items.AddRange(new object[] {
+             "Yes",
+             "No",
+-            "Menus Only"});
++            "Menus Only",
++            "Stretch"});
+             this.comboPillarbox.Location = new System.Drawing.Point(0, 4);
+             this.comboPillarbox.Name = "comboPillarbox";
+             this.comboPillarbox.Size = new System.Drawing.Size(135, 21);
+@@ -339,7 +345,7 @@ partial class Form1
+             this.btnManager.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom;
+             this.btnManager.FlatAppearance.BorderSize = 0;
+             this.btnManager.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+-            this.btnManager.Location = new System.Drawing.Point(246, 436);
++            this.btnManager.Location = new System.Drawing.Point(246, 468);
+             this.btnManager.Name = "btnManager";
+             this.btnManager.Size = new System.Drawing.Size(203, 49);
+             this.btnManager.TabIndex = 11;
+@@ -352,7 +358,7 @@ partial class Form1
+             // btnPlay
+             // 
+             this.btnPlay.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+-            this.btnPlay.Location = new System.Drawing.Point(352, 551);
++            this.btnPlay.Location = new System.Drawing.Point(352, 583);
+             this.btnPlay.Name = "btnPlay";
+             this.btnPlay.Size = new System.Drawing.Size(97, 23);
+             this.btnPlay.TabIndex = 12;
+@@ -361,7 +367,7 @@ partial class Form1
+             // 
+             // btnUpdate
+             // 
+-            this.btnUpdate.Location = new System.Drawing.Point(244, 494);
++            this.btnUpdate.Location = new System.Drawing.Point(244, 526);
+             this.btnUpdate.Name = "btnUpdate";
+             this.btnUpdate.Size = new System.Drawing.Size(104, 23);
+             this.btnUpdate.TabIndex = 13;
+@@ -371,7 +377,7 @@ partial class Form1
+             // 
+             // btnChangelog
+             // 
+-            this.btnChangelog.Location = new System.Drawing.Point(244, 523);
++            this.btnChangelog.Location = new System.Drawing.Point(244, 555);
+             this.btnChangelog.Name = "btnChangelog";
+             this.btnChangelog.Size = new System.Drawing.Size(104, 23);
+             this.btnChangelog.TabIndex = 16;
+@@ -381,14 +387,14 @@ partial class Form1
+             // 
+             // lblUpdateStatus
+             // 
+-            this.lblUpdateStatus.Location = new System.Drawing.Point(209, 619);
++            this.lblUpdateStatus.Location = new System.Drawing.Point(209, 651);
+             this.lblUpdateStatus.Name = "lblUpdateStatus";
+             this.lblUpdateStatus.Size = new System.Drawing.Size(207, 15);
+             this.lblUpdateStatus.TabIndex = 14;
+             // 
+             // progUpdate
+             // 
+-            this.progUpdate.Location = new System.Drawing.Point(238, 643);
++            this.progUpdate.Location = new System.Drawing.Point(238, 675);
+             this.progUpdate.Name = "progUpdate";
+             this.progUpdate.Size = new System.Drawing.Size(210, 23);
+             this.progUpdate.TabIndex = 15;
+@@ -495,6 +501,29 @@ partial class Form1
+             this.comboFps.Size = new System.Drawing.Size(138, 21);
+             this.comboFps.TabIndex = 31;
+             // 
++            // lblPerfOsd
++            // 
++            this.lblPerfOsd.AutoSize = true;
++            this.lblPerfOsd.Location = new System.Drawing.Point(235, 443);
++            this.lblPerfOsd.Name = "lblPerfOsd";
++            this.lblPerfOsd.Size = new System.Drawing.Size(56, 13);
++            this.lblPerfOsd.TabIndex = 96;
++            this.lblPerfOsd.Text = "Perf OSD:";
++            // 
++            // comboPerfOsd
++            // 
++            this.comboPerfOsd.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
++            this.comboPerfOsd.Items.AddRange(new object[] {
++            "Off",
++            "Top Left",
++            "Top Right",
++            "Bottom Left",
++            "Bottom Right"});
++            this.comboPerfOsd.Location = new System.Drawing.Point(311, 439);
++            this.comboPerfOsd.Name = "comboPerfOsd";
++            this.comboPerfOsd.Size = new System.Drawing.Size(138, 21);
++            this.comboPerfOsd.TabIndex = 97;
++            // 
+             // filteringLabel
+             // 
+             this.filteringLabel.AutoSize = true;
+@@ -746,7 +775,7 @@ partial class Form1
+             // 
+             this.comboMap.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+             this.comboMap.DropDownWidth = 400;
+-            this.comboMap.Location = new System.Drawing.Point(51, 585);
++            this.comboMap.Location = new System.Drawing.Point(51, 617);
+             this.comboMap.Name = "comboMap";
+             this.comboMap.Size = new System.Drawing.Size(178, 21);
+             this.comboMap.TabIndex = 63;
+@@ -764,7 +793,7 @@ partial class Form1
+             // lblDisc
+             // 
+             this.lblDisc.AutoEllipsis = true;
+-            this.lblDisc.Location = new System.Drawing.Point(11, 555);
++            this.lblDisc.Location = new System.Drawing.Point(11, 587);
+             this.lblDisc.Name = "lblDisc";
+             this.lblDisc.Size = new System.Drawing.Size(193, 18);
+             this.lblDisc.TabIndex = 65;
+@@ -854,7 +883,7 @@ partial class Form1
+             // 
+             // btnControls
+             // 
+-            this.btnControls.Location = new System.Drawing.Point(353, 494);
++            this.btnControls.Location = new System.Drawing.Point(353, 526);
+             this.btnControls.Name = "btnControls";
+             this.btnControls.Size = new System.Drawing.Size(97, 23);
+             this.btnControls.TabIndex = 50;
+@@ -864,7 +893,7 @@ partial class Form1
+             // 
+             // btnBuildSettings
+             // 
+-            this.btnBuildSettings.Location = new System.Drawing.Point(352, 523);
++            this.btnBuildSettings.Location = new System.Drawing.Point(352, 555);
+             this.btnBuildSettings.Name = "btnBuildSettings";
+             this.btnBuildSettings.Size = new System.Drawing.Size(98, 23);
+             this.btnBuildSettings.TabIndex = 51;
+@@ -874,7 +903,7 @@ partial class Form1
+             // 
+             // downloadBuild
+             // 
+-            this.downloadBuild.Location = new System.Drawing.Point(243, 551);
++            this.downloadBuild.Location = new System.Drawing.Point(243, 583);
+             this.downloadBuild.Name = "downloadBuild";
+             this.downloadBuild.Size = new System.Drawing.Size(104, 23);
+             this.downloadBuild.TabIndex = 52;
+@@ -884,7 +913,7 @@ partial class Form1
+             // 
+             // btnHelp
+             // 
+-            this.btnHelp.Location = new System.Drawing.Point(4, 617);
++            this.btnHelp.Location = new System.Drawing.Point(4, 649);
+             this.btnHelp.Name = "btnHelp";
+             this.btnHelp.Size = new System.Drawing.Size(39, 23);
+             this.btnHelp.TabIndex = 53;
+@@ -894,7 +923,7 @@ partial class Form1
+             // 
+             // btnBug
+             // 
+-            this.btnBug.Location = new System.Drawing.Point(98, 617);
++            this.btnBug.Location = new System.Drawing.Point(98, 649);
+             this.btnBug.Name = "btnBug";
+             this.btnBug.Size = new System.Drawing.Size(70, 23);
+             this.btnBug.TabIndex = 54;
+@@ -904,7 +933,7 @@ partial class Form1
+             // 
+             // btnReset
+             // 
+-            this.btnReset.Location = new System.Drawing.Point(44, 617);
++            this.btnReset.Location = new System.Drawing.Point(44, 649);
+             this.btnReset.Name = "btnReset";
+             this.btnReset.Size = new System.Drawing.Size(53, 23);
+             this.btnReset.TabIndex = 55;
+@@ -925,7 +954,7 @@ partial class Form1
+             // label1
+             // 
+             this.label1.AutoSize = true;
+-            this.label1.Location = new System.Drawing.Point(9, 589);
++            this.label1.Location = new System.Drawing.Point(9, 621);
+             this.label1.Name = "label1";
+             this.label1.Size = new System.Drawing.Size(36, 13);
+             this.label1.TabIndex = 66;
+@@ -933,7 +962,7 @@ partial class Form1
+             // 
+             // chkRandomizer
+             // 
+-            this.chkRandomizer.Location = new System.Drawing.Point(197, 589);
++            this.chkRandomizer.Location = new System.Drawing.Point(197, 621);
+             this.chkRandomizer.Name = "chkRandomizer";
+             this.chkRandomizer.Size = new System.Drawing.Size(16, 17);
+             this.chkRandomizer.TabIndex = 66;
+@@ -951,7 +980,7 @@ partial class Form1
+             // 
+             // chkUncensored
+             // 
+-            this.chkUncensored.Location = new System.Drawing.Point(26, 528);
++            this.chkUncensored.Location = new System.Drawing.Point(26, 560);
+             this.chkUncensored.Name = "chkUncensored";
+             this.chkUncensored.Size = new System.Drawing.Size(16, 17);
+             this.chkUncensored.TabIndex = 91;
+@@ -961,7 +990,7 @@ partial class Form1
+             // lblUncensored
+             // 
+             this.lblUncensored.AutoSize = true;
+-            this.lblUncensored.Location = new System.Drawing.Point(7, 529);
++            this.lblUncensored.Location = new System.Drawing.Point(7, 561);
+             this.lblUncensored.Name = "lblUncensored";
+             this.lblUncensored.Size = new System.Drawing.Size(19, 13);
+             this.lblUncensored.TabIndex = 90;
+@@ -971,7 +1000,7 @@ partial class Form1
+             // lblMenuType
+             // 
+             this.lblMenuType.AutoSize = true;
+-            this.lblMenuType.Location = new System.Drawing.Point(62, 529);
++            this.lblMenuType.Location = new System.Drawing.Point(62, 561);
+             this.lblMenuType.Name = "lblMenuType";
+             this.lblMenuType.Size = new System.Drawing.Size(64, 13);
+             this.lblMenuType.TabIndex = 93;
+@@ -985,7 +1014,7 @@ partial class Form1
+             "US",
+             "EU",
+             "JP"});
+-            this.comboMenuType.Location = new System.Drawing.Point(152, 525);
++            this.comboMenuType.Location = new System.Drawing.Point(152, 557);
+             this.comboMenuType.Name = "comboMenuType";
+             this.comboMenuType.Size = new System.Drawing.Size(77, 21);
+             this.comboMenuType.TabIndex = 94;
+@@ -993,7 +1022,7 @@ partial class Form1
+             // lblGameLang
+             // 
+             this.lblGameLang.AutoSize = true;
+-            this.lblGameLang.Location = new System.Drawing.Point(235, 588);
++            this.lblGameLang.Location = new System.Drawing.Point(235, 620);
+             this.lblGameLang.Name = "lblGameLang";
+             this.lblGameLang.Size = new System.Drawing.Size(89, 13);
+             this.lblGameLang.TabIndex = 95;
+@@ -1002,7 +1031,7 @@ partial class Form1
+             // comboGameLang
+             // 
+             this.comboGameLang.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+-            this.comboGameLang.Location = new System.Drawing.Point(330, 585);
++            this.comboGameLang.Location = new System.Drawing.Point(330, 617);
+             this.comboGameLang.Name = "comboGameLang";
+             this.comboGameLang.Size = new System.Drawing.Size(118, 21);
+             this.comboGameLang.TabIndex = 96;
+@@ -1018,7 +1047,7 @@ partial class Form1
+             // 
+             // btnRA
+             // 
+-            this.btnRA.Location = new System.Drawing.Point(170, 617);
++            this.btnRA.Location = new System.Drawing.Point(170, 649);
+             this.btnRA.Name = "btnRA";
+             this.btnRA.Size = new System.Drawing.Size(30, 23);
+             this.btnRA.TabIndex = 92;
+@@ -1111,7 +1140,7 @@ partial class Form1
+             // 
+             // Form1
+             // 
+-            this.ClientSize = new System.Drawing.Size(454, 642);
++            this.ClientSize = new System.Drawing.Size(454, 674);
+             this.Controls.Add(this.lblLineGap);
+             this.Controls.Add(this.comboLineGap);
+             this.Controls.Add(this.lblMinimap);
+@@ -1172,6 +1201,8 @@ partial class Form1
+             this.Controls.Add(this.preloadPanel);
+             this.Controls.Add(this.fpsLabel);
+             this.Controls.Add(this.comboFps);
++            this.Controls.Add(this.lblPerfOsd);
++            this.Controls.Add(this.comboPerfOsd);
+             this.Controls.Add(this.filteringLabel);
+             this.Controls.Add(this.comboFiltering);
+             this.Controls.Add(this.comboDithering);
+diff --git a/pc_port/launcher/SilentHillPC_Launcher/Form1.cs b/pc_port/launcher/SilentHillPC_Launcher/Form1.cs
+index b508ae5..9e59e34 100644
+--- a/pc_port/launcher/SilentHillPC_Launcher/Form1.cs
++++ b/pc_port/launcher/SilentHillPC_Launcher/Form1.cs
+@@ -469,6 +469,7 @@ public partial class Form1 : Form
+         Loc.LocalizeItems(comboFullscreen);
+         Loc.LocalizeItems(comboSkipIntros);
+         Loc.LocalizeItems(comboPillarbox);
++        Loc.LocalizeItems(comboPerfOsd);
+         Loc.LocalizeItems(comboFiltering);
+         RefreshDitherChoices();
+         Loc.LocalizeItems(comboScaling);
+@@ -982,6 +983,14 @@ public partial class Form1 : Form
+         Set(fpsLabel,  fpsTip);
+         Set(comboFps,  fpsTip);
+ 
++        const string perfOsdTip =
++            "Performance overlay in a screen corner: frame rate (FPS), average\n" +
++            "frame time in milliseconds, and a graph of the last 60 frames.\n" +
++            "Green: 36 ms or faster. Yellow: up to 55 ms. Red: slower.\n" +
++            "Off: no overlay. The in-game quick menu has the same setting.";
++        Set(lblPerfOsd,    perfOsdTip);
++        Set(comboPerfOsd,  perfOsdTip);
++
+         const string filteringTip =
+             "Off: crisp PSX pixels.\n" +
+             "Bilinear: smooths textures.\n" +
+@@ -1069,7 +1078,8 @@ public partial class Form1 : Form
+             "4:3 black bars on widescreen displays:\n" +
+             "Menus Only (default): bars on 2D screens; 3D gameplay fills the screen.\n" +
+             "Yes: bars everywhere.\n" +
+-            "No: no bars; menus are stretched.";
++            "No: no bars; menus are stretched.\n" +
++            "Stretch: no bars; the whole picture is stretched to fill the window.";
+         Set(refreshLabel,        pillarboxTip);
+         Set(comboPillarbox,      pillarboxTip);
+ 
+@@ -1520,6 +1530,13 @@ public partial class Form1 : Form
+         else
+             comboFps.SelectedItem = "30";
+ 
++        // performance OSD corner: 0 = off, 1..4 = top-left, top-right, bottom-left, bottom-right
++        {
++            int osd = ParseIntOr(config.Get("fps_display", "0"), 0);
++            if (osd < 0 || osd > 4) osd = 0;
++            comboPerfOsd.SelectedIndex = comboPerfOsd.Items.Count > 0 ? osd : -1;
++        }
++
+         /* Dithering and Filtering used to share one key (psx_dither), which meant
+          * the authentic dither could not be combined with a smoothing mode. They
+          * are separate keys now; a config that still only has the old one is
+@@ -1656,12 +1673,15 @@ public partial class Form1 : Form
+         // hidden combo populated harmlessly so its references stay valid.
+         comboRefresh.SelectedItem = config.Get("refresh_rate", "0");
+ 
+-        // pillarboxing: combine menu_pillarbox + widescreen_mode into one 3-way choice.
++        // pillarboxing: combine menu_pillarbox + widescreen_mode into one 4-way choice.
++        // (index 3 = Stretch to window: widescreen_mode 2 + menu_pillarbox 0)
+         bool _menuPb = config.Get("menu_pillarbox", "1") == "1";
+-        bool _wide3d = config.Get("widescreen_mode", "1") != "0"; // 0 = pillarbox 3D
+-        if (!_menuPb)      comboPillarbox.SelectedIndex = 1; // No
+-        else if (!_wide3d) comboPillarbox.SelectedIndex = 0; // Yes (3D pillarboxed)
+-        else               comboPillarbox.SelectedIndex = 2; // Menus Only (default)
++        int _wsMode = ParseIntOr(config.Get("widescreen_mode", "1"), 1);
++        if (_wsMode == 2 && !_menuPb && comboPillarbox.Items.Count > 3)
++            comboPillarbox.SelectedIndex = 3; // Stretch to window
++        else if (!_menuPb)      comboPillarbox.SelectedIndex = 1; // No
++        else if (_wsMode == 0) comboPillarbox.SelectedIndex = 0; // Yes (3D pillarboxed)
++        else                    comboPillarbox.SelectedIndex = 2; // Menus Only (default)
+ 
+         // Region dropdown is populated from the detected discs in
+         // CheckDiscImage (runs on Shown), not from config.
+@@ -1766,11 +1786,12 @@ public partial class Form1 : Form
+         // refresh rate is config-only now (auto-detected by default) — do NOT
+         // write it from the launcher so a hand-set value is preserved.
+ 
+-        // pillarboxing: 3-way dropdown -> menu_pillarbox + widescreen_mode
++        // pillarboxing: 4-way dropdown -> menu_pillarbox + widescreen_mode
+         switch (comboPillarbox.SelectedIndex)
+         {
+             case 0: config.Set("menu_pillarbox", "1"); config.Set("widescreen_mode", "0"); break; // Yes
+             case 1: config.Set("menu_pillarbox", "0"); config.Set("widescreen_mode", "1"); break; // No
++            case 3: config.Set("menu_pillarbox", "0"); config.Set("widescreen_mode", "2"); break; // Stretch to window
+             default: config.Set("menu_pillarbox", "1"); config.Set("widescreen_mode", "1"); break; // Menus Only
+         }
+ 
+@@ -1802,6 +1823,10 @@ public partial class Form1 : Form
+         if (comboFps.SelectedItem != null)
+             config.Set("fps_cap", comboFps.SelectedItem.ToString());
+ 
++        // performance OSD corner (0 = off, 1..4 = corners)
++        if (comboPerfOsd.SelectedIndex >= 0)
++            config.Set("fps_display", comboPerfOsd.SelectedIndex.ToString());
++
+         /* Filtering and Dithering are independent keys. psx_dither is deliberately
+          * not written back: it only exists so an old config still loads, and
+          * leaving it alone keeps it from overriding these two on the next boot. */
+diff --git a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs b/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs
+index e18d629..50d7dd4 100644
+--- a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs
++++ b/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs
+@@ -51,6 +51,7 @@ namespace SilentHillPC_Launcher
+             { "Resolution:",       new[]{ "Resolución:", "Resolução:", "Résolution :", "Auflösung:", "Risoluzione:", "解像度:", "分辨率:", "Разрешение:", "Rozdzielczość:" } },
+             { "Pillarboxing:",     new[]{ "Bandas lat.:", "Barras laterais:", "Bandes lat. :", "Seitenbalken:", "Bande laterali:", "ピラーボックス:", "黑边显示:", "Боковые поля:", "Pasy boczne:" } },
+             { "FPS Limit:",        new[]{ "Límite FPS:", "Limite FPS:", "Limite FPS :", "FPS-Limit:", "Limite FPS:", "FPS制限:", "帧率限制:", "Лимит FPS:", "Limit FPS:" } },
++            { "Perf OSD:",         new[]{ "OSD rend.:", "OSD desemp.:", "OSD perf :", "Perf-OBD:", "OSD prest.:", "性能OSD:", "性能OSD:", "OSD произв.:", "OSD wydaj.:" } },
+             { "Preload Chunks:",   new[]{ "Precargar:", "Pré-carregar:", "Préchargement :", "Vorladen:", "Precarica:", "事前読み込み:", "预加载区块:", "Предзагрузка:", "Wstępne ład.:" } },
+             { "Filtering:",        new[]{ "Filtrado:", "Filtragem:", "Filtrage :", "Filterung:", "Filtro:", "フィルタ:", "纹理过滤:", "Фильтрация:", "Filtrowanie:" } },
+             { "Use PGXP:",         new[]{ "Usar PGXP:", "Usar PGXP:", "Utiliser PGXP :", "PGXP nutzen:", "Usa PGXP:", "PGXPを使う:", "启用 PGXP:", "Исп. PGXP:", "Użyj PGXP:" } },
+@@ -117,8 +118,13 @@ namespace SilentHillPC_Launcher
+             { "Skip to Menu",      new[]{ "Saltar al menú", "Pular para o menu", "Aller au menu", "Zum Menü", "Vai al menu", "メニューへ", "跳到菜单", "К меню", "Do menu" } },
+             { "Skip to Game",      new[]{ "Saltar al juego", "Pular para o jogo", "Aller au jeu", "Zum Spiel", "Vai al gioco", "ゲームへ", "跳到游戏", "К игре", "Do gry" } },
+             { "Menus Only",        new[]{ "Solo menús", "Somente menus", "Menus seulement", "Nur Menüs", "Solo menu", "メニューのみ", "仅菜单", "Только меню", "Tylko menu" } },
++            { "Stretch",           new[]{ "Estirar", "Esticar", "Étirer", "Strecken", "Allunga", "引き伸ばし", "拉伸", "Растянуть", "Rozciągnij" } },
+             { "Off",               new[]{ "Desactivado", "Desligado", "Désactivé", "Aus", "Disattivato", "オフ", "关闭", "Выкл.", "Wył." } },
+             { "On",                new[]{ "Activado", "Ligado", "Activé", "Ein", "Attivato", "オン", "开启", "Вкл.", "Wł." } },
++            { "Top Left",          new[]{ "Arriba izquierda", "Superior esquerdo", "Haut gauche", "Oben links", "Alto sinistra", "左上", "左上", "Сверху слева", "Lewy górny" } },
++            { "Top Right",         new[]{ "Arriba derecha", "Superior direito", "Haut droite", "Oben rechts", "Alto destra", "右上", "右上", "Сверху справа", "Prawy górny" } },
++            { "Bottom Left",       new[]{ "Abajo izquierda", "Inferior esquerdo", "Bas gauche", "Unten links", "Basso sinistra", "左下", "左下", "Снизу слева", "Lewy dolny" } },
++            { "Bottom Right",      new[]{ "Abajo derecha", "Inferior direito", "Bas droite", "Unten rechts", "Basso destra", "右下", "右下", "Снизу справа", "Prawy dolny" } },
+             { "Auto",              new[]{ "Automático", "Automático", "Auto", "Automatisch", "Automatico", "自動", "自动", "Авто", "Auto" } },
+             { "Dithering",         new[]{ "Tramado", "Pontilhado", "Tramage", "Dithering", "Dithering", "ディザリング", "抖动", "Дизеринг", "Dithering" } },
+             { "Bilinear",          new[]{ "Bilineal", "Bilinear", "Bilinéaire", "Bilinear", "Bilineare", "バイリニア", "双线性", "Билинейная", "Dwuliniowe" } },
+@@ -357,6 +363,8 @@ namespace SilentHillPC_Launcher
+                 new[]{ "Pantalla completa: exclusiva, a la resolución elegida.\nEn ventana: una ventana normal a la resolución elegida.\nSin bordes: ocupa la pantalla a la resolución del escritorio (alt-tab rápido).", "Tela cheia: exclusiva, na resolução escolhida.\nEm janela: uma janela normal na resolução escolhida.\nSem bordas: ocupa a tela na resolução da área de trabalho (alt-tab rápido).", "Plein écran : exclusif, à la résolution choisie.\nFenêtré : une fenêtre normale à la résolution choisie.\nSans bordure : couvre l'écran à la résolution du bureau (alt-tab rapide).", "Vollbild: exklusiver Vollbildmodus in der gewählten Auflösung.\nFenster: ein normales Fenster in der gewählten Auflösung.\nRandlos: füllt den Bildschirm in Desktop-Auflösung (schnelles Alt-Tab).", "Schermo intero: esclusivo, alla risoluzione scelta.\nFinestra: una finestra normale alla risoluzione scelta.\nSenza bordi: copre lo schermo alla risoluzione del desktop (alt-tab rapido).", "フルスクリーン: 選択した解像度の排他フルスクリーン。\nウィンドウ: 選択した解像度の通常ウィンドウ。\nボーダーレス: デスクトップ解像度で画面全体を覆います(Alt+Tabが高速)。", "全屏: 以所选分辨率独占全屏。\n窗口: 以所选分辨率显示普通窗口。\n无边框: 以桌面分辨率铺满屏幕(Alt-Tab 切换更快)。", "Полный экран: эксклюзивный режим в выбранном разрешении.\nВ окне: обычное окно в выбранном разрешении.\nБез рамки: на весь экран в разрешении рабочего стола (быстрый Alt-Tab).", "Pełny ekran: wyłączny, w wybranej rozdzielczości.\nW oknie: zwykłe okno w wybranej rozdzielczości.\nBez ramki: wypełnia ekran w rozdzielczości pulpitu (szybki Alt-Tab)." } },
+             { "Sync frames to your monitor's refresh rate.\nYes: no tearing, may add a frame of input lag.\nNo: lowest input lag, possible tearing.",
+                 new[]{ "Sincroniza los fotogramas con la frecuencia del monitor.\nSí: sin tearing, puede añadir un fotograma de retraso.\nNo: mínimo retraso, posible tearing.", "Sincroniza os quadros com a taxa de atualização do monitor.\nSim: sem tearing, pode adicionar um quadro de atraso.\nNão: menor atraso, possível tearing.", "Synchronise l'image sur la fréquence de l'écran.\nOui : pas de déchirement, peut ajouter une image de latence.\nNon : latence minimale, déchirement possible.", "Synchronisiert die Bildausgabe mit der Bildwiederholrate des Monitors.\nJa: kein Tearing, evtl. ein Frame mehr Eingabeverzögerung.\nNein: geringste Verzögerung, mögliches Tearing.", "Sincronizza i fotogrammi con la frequenza del monitor.\nSì: niente tearing, può aggiungere un fotogramma di ritardo.\nNo: ritardo minimo, possibile tearing.", "フレームをモニターのリフレッシュレートに同期します。\nはい: ティアリングなし。入力遅延が1フレーム増える場合があります。\nいいえ: 遅延は最小ですが、ティアリングが出る場合があります。", "使画面帧与显示器刷新率同步。\n是: 无画面撕裂，可能增加一帧输入延迟。\n否: 延迟最低，可能出现撕裂。", "Синхронизирует кадры с частотой обновления монитора.\nДа: без разрывов, но возможна задержка ввода на кадр.\nНет: минимальная задержка, возможны разрывы.", "Synchronizuje klatki z częstotliwością odświeżania monitora.\nTak: bez rozrywania obrazu, może dodać klatkę opóźnienia.\nNie: najmniejsze opóźnienie, możliwe rozrywanie." } },
++            { "Performance overlay in a screen corner: frame rate (FPS), average\nframe time in milliseconds, and a graph of the last 60 frames.\nGreen: 36 ms or faster. Yellow: up to 55 ms. Red: slower.\nOff: no overlay. The in-game quick menu has the same setting.",
++                new[]{ "Superposición de rendimiento en una esquina: velocidad (FPS), tiempo medio por fotograma en milisegundos y un gráfico de los últimos 60 fotogramas.\nVerde: 36 ms o menos. Amarillo: hasta 55 ms. Rojo: más lento.\nDesactivado: sin superposición. El menú rápido del juego tiene el mismo ajuste.", "Sobreposição de desempenho em um canto: taxa de quadros (FPS), tempo médio por quadro em milissegundos e um gráfico dos últimos 60 quadros.\nVerde: 36 ms ou menos. Amarelo: até 55 ms. Vermelho: mais lento.\nDesligado: sem sobreposição. O menu rápido do jogo tem o mesmo ajuste.", "Superposition de performance dans un coin : images par seconde (FPS), temps moyen par image en millisecondes et un graphique des 60 dernières images.\nVert : 36 ms ou moins. Jaune : jusqu'à 55 ms. Rouge : plus lent.\nDésactivé : pas de superposition. Le menu rapide en jeu a le même réglage.", "Leistungsanzeige in einer Bildschirmecke: Bildrate (FPS), mittlere Bildzeit in Millisekunden und ein Diagramm der letzten 60 Bilder.\nGrün: 36 ms oder schneller. Gelb: bis 55 ms. Rot: langsamer.\nAus: keine Anzeige. Das Schnellmenü im Spiel hat dieselbe Einstellung.", "Sovrapposizione prestazioni in un angolo: frequenza (FPS), tempo medio per fotogramma in millisecondi e un grafico degli ultimi 60 fotogrammi.\nVerde: 36 ms o meno. Giallo: fino a 55 ms. Rosso: più lento.\nDisattivato: nessuna sovrapposizione. Il menu rapido in gioco ha la stessa impostazione.", "画面隅に性能を表示します: フレームレート(FPS)、平均フレーム時間(ミリ秒)、直近60フレームのグラフ。\n緑: 36 ms以下。黄: 55 msまで。赤: それより遅い。\nオフ: 表示しません。ゲーム内クイックメニューにも同じ設定があります。", "在屏幕一角显示性能: 帧率(FPS)、平均帧时间(毫秒),以及最近 60 帧的图表。\n绿色: 36 ms 或更快。黄色: 不超过 55 ms。红色: 更慢。\n关闭: 不显示。游戏内快速菜单也有相同设置。", "Индикатор производительности в углу экрана: частота кадров (FPS), среднее время кадра в миллисекундах и график последних 60 кадров.\nЗелёный: 36 мс и быстрее. Жёлтый: до 55 мс. Красный: медленнее.\nВыкл.: без индикатора. В быстром меню игры есть та же настройка.", "Nakładka wydajności w rogu ekranu: liczba klatek (FPS), średni czas klatki w milisekundach i wykres ostatnich 60 klatek.\nZielony: 36 ms lub szybciej. Żółty: do 55 ms. Czerwony: wolniej.\nWył.: bez nakładki. Szybkie menu w grze ma to samo ustawienie." } },
+             { "Frame rate cap (0 = unlimited). Game logic always runs at 30 Hz;\na higher cap makes the camera and input smoother.",
+                 new[]{ "Límite de fotogramas (0 = sin límite). La lógica del juego siempre va a 30 Hz;\nun límite mayor suaviza la cámara y los controles.", "Limite de quadros (0 = sem limite). A lógica do jogo sempre roda a 30 Hz;\num limite maior deixa a câmera e os controles mais suaves.", "Limite d'images par seconde (0 = illimité). La logique du jeu tourne toujours à 30 Hz ;\nune limite plus haute rend la caméra et les commandes plus fluides.", "Bildratenbegrenzung (0 = unbegrenzt). Die Spiellogik läuft immer mit 30 Hz;\nein höheres Limit macht Kamera und Eingabe flüssiger.", "Limite di fotogrammi (0 = illimitato). La logica di gioco gira sempre a 30 Hz;\nun limite più alto rende più fluidi telecamera e comandi.", "フレームレートの上限(0 = 無制限)。ゲームロジックは常に30Hzで動作します。\n上限を上げるとカメラと操作が滑らかになります。", "帧率上限(0 = 不限)。游戏逻辑始终以 30 Hz 运行;\n提高上限可让镜头和操作更流畅。", "Ограничение частоты кадров (0 = без ограничения). Логика игры всегда работает на 30 Гц;\nболее высокий предел делает камеру и управление плавнее.", "Limit klatek (0 = bez limitu). Logika gry zawsze działa w 30 Hz;\nwyższy limit wygładza kamerę i sterowanie." } },
+             { "Off: crisp PSX pixels.\nDithering: the original PSX dither pattern.\nBilinear: smooths textures.\nTrilinear: bilinear plus mip blending (only replacement textures with mips).\nAnisotropic: sharper surfaces at steep angles; higher costs more GPU.",
+@@ -377,8 +385,8 @@ namespace SilentHillPC_Launcher
+                 new[]{ "Forma y esquina de pantalla del minimapa.\nEl tamaño y la opacidad están en las opciones del juego. Consola: minimap", "Formato e canto da tela do minimapa.\nTamanho e opacidade ficam nas opções do jogo. Console: minimap", "Forme et coin d'écran de la minicarte.\nTaille et opacité se règlent dans les options du jeu. Console : minimap", "Form und Bildschirmecke der Minikarte.\nGröße und Deckkraft stehen in den Spieloptionen. Konsole: minimap", "Forma e angolo dello schermo della minimappa.\nDimensione e opacità sono nelle opzioni di gioco. Console: minimap", "ミニマップの形と表示する画面の隅。\nサイズと不透明度はゲーム内オプションで設定します。コンソール: minimap", "小地图的形状和所在屏幕角落。\n大小和不透明度在游戏内选项中设置。控制台: minimap", "Форма миникарты и угол экрана.\nРазмер и прозрачность — в настройках игры. Консоль: minimap", "Kształt minimapy i róg ekranu.\nRozmiar i przezroczystość są w opcjach gry. Konsola: minimap" } },
+             { "Load every map chunk at level start instead of streaming them as you walk.\nNo pop-in, but more memory and a longer first load. Recommended.",
+                 new[]{ "Carga todos los fragmentos del mapa al empezar el nivel en vez de ir cargándolos al caminar.\nSin pop-in, pero usa más memoria y la primera carga es más larga. Recomendado.", "Carrega todos os trechos do mapa no início da fase em vez de carregá-los enquanto você anda.\nSem pop-in, mas usa mais memória e o primeiro carregamento demora mais. Recomendado.", "Charge tous les morceaux de carte au début du niveau au lieu de les charger en marchant.\nPas d'apparition soudaine, mais plus de mémoire et un premier chargement plus long. Recommandé.", "Lädt alle Kartenabschnitte beim Levelstart, statt sie beim Gehen nachzuladen.\nKein Pop-in, aber mehr Speicher und längere erste Ladezeit. Empfohlen.", "Carica tutti i blocchi della mappa a inizio livello invece di caricarli mentre cammini.\nNiente pop-in, ma più memoria e un primo caricamento più lungo. Consigliato.", "マップを歩きながら読み込まず、レベル開始時にすべて読み込みます。\nポップインがなくなりますが、メモリ使用量と最初の読み込み時間が増えます。推奨。", "在关卡开始时加载全部地图区块，而不是边走边加载。\n消除画面突现，但占用更多内存，首次加载更久。推荐开启。", "Загружает все фрагменты карты в начале уровня, а не по мере движения.\nБез подгрузки на глазах, но больше памяти и дольше первая загрузка. Рекомендуется.", "Wczytuje wszystkie fragmenty mapy na starcie poziomu zamiast doczytywać je w trakcie chodzenia.\nBez doczytywania na oczach, ale więcej pamięci i dłuższe pierwsze ładowanie. Zalecane." } },
+-            { "4:3 black bars on widescreen displays:\nMenus Only (default): bars on 2D screens; 3D gameplay fills the screen.\nYes: bars everywhere.\nNo: no bars; menus are stretched.",
+-                new[]{ "Bandas negras 4:3 en pantallas panorámicas:\nSolo menús (predeterminado): bandas en pantallas 2D; el juego 3D ocupa toda la pantalla.\nSí: bandas en todo.\nNo: sin bandas; los menús se estiran.", "Barras pretas 4:3 em telas widescreen:\nSomente menus (padrão): barras nas telas 2D; o jogo 3D ocupa a tela toda.\nSim: barras em tudo.\nNão: sem barras; os menus são esticados.", "Bandes noires 4:3 sur les écrans larges :\nMenus seulement (par défaut) : bandes sur les écrans 2D ; le jeu 3D remplit l'écran.\nOui : bandes partout.\nNon : aucune bande ; les menus sont étirés.", "4:3-Seitenbalken auf Breitbildschirmen:\nNur Menüs (Standard): Balken bei 2D-Bildschirmen; 3D-Spiel füllt den Bildschirm.\nJa: überall Balken.\nNein: keine Balken; Menüs werden gestreckt.", "Bande nere 4:3 sugli schermi panoramici:\nSolo menu (predefinito): bande sulle schermate 2D; il gioco 3D riempie lo schermo.\nSì: bande ovunque.\nNo: nessuna banda; i menu vengono allungati.", "ワイド画面での4:3黒帯の表示:\nメニューのみ(既定): 2D画面に黒帯。3Dゲーム部分は画面いっぱいに表示。\nはい: すべてに黒帯。\nいいえ: 黒帯なし。メニューは引き伸ばされます。", "宽屏显示器上的 4:3 黑边:\n仅菜单(默认): 2D 画面加黑边;3D 游戏画面铺满屏幕。\n是: 全部加黑边。\n否: 不加黑边;菜单会被拉伸。", "Чёрные полосы 4:3 на широких экранах:\nТолько меню (по умолчанию): полосы на 2D-экранах; 3D-игра на весь экран.\nДа: полосы везде.\nНет: без полос; меню растягиваются.", "Czarne pasy 4:3 na ekranach panoramicznych:\nTylko menu (domyślnie): pasy na ekranach 2D; rozgrywka 3D wypełnia ekran.\nTak: pasy wszędzie.\nNie: bez pasów; menu są rozciągane." } },
++            { "4:3 black bars on widescreen displays:\nMenus Only (default): bars on 2D screens; 3D gameplay fills the screen.\nYes: bars everywhere.\nNo: no bars; menus are stretched.\nStretch: no bars; the whole picture is stretched to fill the window.",
++                new[]{ "Bandas negras 4:3 en pantallas panorámicas:\nSolo menús (predeterminado): bandas en pantallas 2D; el juego 3D ocupa toda la pantalla.\nSí: bandas en todo.\nNo: sin bandas; los menús se estiran.\nEstirar: sin bandas; toda la imagen se estira para llenar la ventana.", "Barras pretas 4:3 em telas widescreen:\nSomente menus (padrão): barras nas telas 2D; o jogo 3D ocupa a tela toda.\nSim: barras em tudo.\nNão: sem barras; os menus são esticados.\nEsticar: sem barras; toda a imagem é esticada para preencher a janela.", "Bandes noires 4:3 sur les écrans larges :\nMenus seulement (par défaut) : bandes sur les écrans 2D ; le jeu 3D remplit l'écran.\nOui : bandes partout.\nNon : aucune bande ; les menus sont étirés.\nÉtirer : aucune bande ; toute l'image est étirée pour remplir la fenêtre.", "4:3-Seitenbalken auf Breitbildschirmen:\nNur Menüs (Standard): Balken bei 2D-Bildschirmen; 3D-Spiel füllt den Bildschirm.\nJa: überall Balken.\nNein: keine Balken; Menüs werden gestreckt.\nStrecken: keine Balken; das ganze Bild wird gestreckt, um das Fenster zu füllen.", "Bande nere 4:3 sugli schermi panoramici:\nSolo menu (predefinito): bande sulle schermate 2D; il gioco 3D riempie lo schermo.\nSì: bande ovunque.\nNo: nessuna banda; i menu vengono allungati.\nAllunga: nessuna banda; l'intera immagine viene allungata per riempire la finestra.", "ワイド画面での4:3黒帯の表示:\nメニューのみ(既定): 2D画面に黒帯。3Dゲーム部分は画面いっぱいに表示。\nはい: すべてに黒帯。\nいいえ: 黒帯なし。メニューは引き伸ばされます。\n引き伸ばし: 黒帯なし。画面全体をウィンドウいっぱいに引き伸ばします。", "宽屏显示器上的 4:3 黑边:\n仅菜单(默认): 2D 画面加黑边;3D 游戏画面铺满屏幕。\n是: 全部加黑边。\n否: 不加黑边;菜单会被拉伸。\n拉伸: 不加黑边;整个画面被拉伸以铺满窗口。", "Чёрные полосы 4:3 на широких экранах:\nТолько меню (по умолчанию): полосы на 2D-экранах; 3D-игра на весь экран.\nДа: полосы везде.\nНет: без полос; меню растягиваются.\nРастянуть: без полос; всё изображение растягивается на всё окно.", "Czarne pasy 4:3 na ekranach panoramicznych:\nTylko menu (domyślnie): pasy na ekranach 2D; rozgrywka 3D wypełnia ekran.\nTak: pasy wszędzie.\nNie: bez pasów; menu są rozciągane.\nRozciągnij: bez pasów; cały obraz jest rozciągany, aby wypełnić okno." } },
+             { "Disc image to boot. Discs are detected by serial, so filenames don't matter.\nAuto picks USA, then PAL, then NTSC-J. PAL carries EN/DE/FR/ES/IT text.\n[modified] marks fan translations and patched discs; also pick the matching\nLanguage in the title screen options (or set language = es in config.cfg).",
+                 new[]{ "Imagen de disco que se arranca. Los discos se detectan por su número de serie, el nombre de archivo da igual.\nAuto elige USA, luego PAL, luego NTSC-J. PAL incluye texto EN/DE/FR/ES/IT.\n[modified] marca traducciones de fans y discos parcheados; elige también el\nIdioma correspondiente en las opciones de la pantalla de título (o language = es en config.cfg).", "Imagem de disco a iniciar. Os discos são detectados pelo número de série, o nome do arquivo não importa.\nAuto escolhe USA, depois PAL, depois NTSC-J. O PAL traz texto EN/DE/FR/ES/IT.\n[modified] marca traduções de fãs e discos modificados; escolha também o\nIdioma correspondente nas opções da tela de título (ou language = es no config.cfg).", "Image disque à lancer. Les disques sont reconnus par leur numéro de série, le nom de fichier importe peu.\nAuto choisit USA, puis PAL, puis NTSC-J. PAL contient les textes EN/DE/FR/ES/IT.\n[modified] signale les traductions de fans et disques patchés ; choisissez aussi la\nLangue correspondante dans les options de l'écran titre (ou language = es dans config.cfg).", "Zu startendes Disc-Image. Discs werden an ihrer Seriennummer erkannt, Dateinamen sind egal.\nAuto wählt USA, dann PAL, dann NTSC-J. PAL enthält EN/DE/FR/ES/IT-Texte.\n[modified] kennzeichnet Fan-Übersetzungen und gepatchte Discs; wählen Sie auch die\npassende Sprache in den Optionen des Titelbildschirms (oder language = es in config.cfg).", "Immagine disco da avviare. I dischi sono riconosciuti dal numero di serie, il nome del file non conta.\nAuto sceglie USA, poi PAL, poi NTSC-J. PAL contiene testi EN/DE/FR/ES/IT.\n[modified] indica traduzioni amatoriali e dischi patchati; scegli anche la\nLingua corrispondente nelle opzioni della schermata del titolo (o language = es in config.cfg).", "起動するディスクイメージ。ディスクはシリアルで判別するため、ファイル名は関係ありません。\n自動ではUSA、PAL、NTSC-Jの順に選びます。PAL版は英独仏西伊のテキストを収録。\n[modified]はファン翻訳や改造ディスクの印です。タイトル画面のオプションで\n対応する言語も選んでください(またはconfig.cfgでlanguage = es)。", "要启动的光盘镜像。光盘按序列号识别，文件名无关紧要。\n自动模式依次选择 USA、PAL、NTSC-J。PAL 版包含英/德/法/西/意文本。\n[modified] 表示民间汉化或修改过的光盘;请同时在标题画面选项中\n选择对应的语言(或在 config.cfg 中设置 language = es)。", "Образ диска для запуска. Диски определяются по серийному номеру, имя файла не важно.\nАвто выбирает USA, затем PAL, затем NTSC-J. PAL содержит тексты EN/DE/FR/ES/IT.\n[modified] отмечает фанатские переводы и пропатченные диски; выберите также\nсоответствующий язык в настройках титульного экрана (или language = es в config.cfg).", "Obraz płyty do uruchomienia. Płyty są rozpoznawane po numerze seryjnym, nazwa pliku nie ma znaczenia.\nAuto wybiera USA, potem PAL, potem NTSC-J. PAL zawiera teksty EN/DE/FR/ES/IT.\n[modified] oznacza tłumaczenia fanowskie i spatchowane płyty; wybierz też\nodpowiedni język w opcjach ekranu tytułowego (lub language = es w config.cfg)." } },
+             { "Map a New Game starts on (default map0_s00, the intro alley).\nHandy for jumping to a specific scene when testing.",
+diff --git a/pc_port/src/fmv/fmv_player.cpp b/pc_port/src/fmv/fmv_player.cpp
+index 26c3c41..0433c76 100644
+--- a/pc_port/src/fmv/fmv_player.cpp
++++ b/pc_port/src/fmv/fmv_player.cpp
+@@ -322,6 +322,11 @@ static int s_fmvTexW = 0, s_fmvTexH = 0, s_fmvTexRgba = -1;
+ 
+ extern "C" GLuint GR_ScreenFBO(void);
+ 
++/* Widescreen presentation mode (PsyX_render.cpp): 2 = Stretch to the window.
++ * In that mode movies fill the whole target like the 3D picture and 2D menus,
++ * instead of keeping their 4:3 aspect ratio with bars on the sides. */
++extern int g_PcWidescreenMode;
++
+ static void DrawVideoFrameEx(const unsigned char* pixels, int image_w, int image_h, int rgba)
+ {
+     int windowWidth, windowHeight;
+@@ -352,7 +357,11 @@ static void DrawVideoFrameEx(const unsigned char* pixels, int image_w, int image
+     float window_aspect = (float)windowWidth / (float)windowHeight;
+ 
+     float scaleX, scaleY;
+-    if (video_aspect > window_aspect) {
++    if (g_PcWidescreenMode == 2) {
++        /* Stretch mode: fill the whole target, ignore the movie's aspect. */
++        scaleX = 1.0f;
++        scaleY = 1.0f;
++    } else if (video_aspect > window_aspect) {
+         scaleX = 1.0f;
+         scaleY = window_aspect / video_aspect;
+     } else {
+diff --git a/pc_port/src/pc_freecam_hud.c b/pc_port/src/pc_freecam_hud.c
+index cf976c7..03a9f8d 100644
+--- a/pc_port/src/pc_freecam_hud.c
++++ b/pc_port/src/pc_freecam_hud.c
+@@ -439,25 +439,34 @@ restore:
+     if (prevCull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+ }
+ 
+-/* FPS counter (quick menu Debug Actions > FPS Display). Shares the panel's GL
+- * objects and font; counts the frames this hook sees, which is one per
+- * presented frame, and refreshes the number twice a second. */
++/* Performance OSD (quick menu Debug Actions > FPS Display, launcher
++ * "Performance OSD", config key fps_display). Shares the panel's GL objects and
++ * font; counts the frames this hook sees, which is one per presented frame,
++ * and refreshes the numbers twice a second. Shows the frame rate, the average
++ * frame time in milliseconds, and a small graph of the last 60 frame times
++ * (green = 36 ms or faster, yellow = up to 55 ms, red = slower). */
+ static GLuint s_texFps;
+ static int    s_fpsW, s_fpsH, s_fpsPx;
+-static char   s_fpsBaked[32];
++static char   s_fpsBaked[64];
++
++#define FPS_OSD_HISTORY 60
++static float s_frameMs[FPS_OSD_HISTORY];
++static int   s_frameMsCount, s_frameMsHead;
++static Uint64 s_lastFrameTick;
+ 
+ void Pc_FpsHud_Draw(void)
+ {
+     static Uint64 s_winStart  = 0;
+     static int    s_winFrames = 0;
+     static int    s_fps       = 0;
++    static float  s_ms        = 0.0f;
+     const Uint64  now         = SDL_GetPerformanceCounter();
+     const Uint64  freq        = SDL_GetPerformanceFrequency();
+     const int     corner      = g_PcConfig.fpsDisplay;
+     GLint         vp[4];
+-    float         vpW, vpH, margin, pad, x, y, boxW, boxH;
+-    int           px;
+-    char          text[32];
++    float         vpW, vpH, margin, pad, x, y, boxW, boxH, graphH, barSpace, barW;
++    int           px, i, slot;
++    char          text[64];
+     const char*   rows[1];
+     GLint      prevProg = 0, prevVao = 0, prevBuf = 0, prevTex = 0, prevUnit = GL_TEXTURE0, prevAlign = 4;
+     GLint      prevSrcRgb = GL_ONE, prevDstRgb = GL_ZERO, prevSrcA = GL_ONE, prevDstA = GL_ZERO;
+@@ -466,7 +475,11 @@ void Pc_FpsHud_Draw(void)
+ 
+     if (corner < 1 || corner > 4)
+     {
+-        s_winStart = 0;
++        s_winStart      = 0;
++        s_winFrames     = 0;
++        s_lastFrameTick = 0;
++        s_frameMsCount  = 0;
++        s_frameMsHead   = 0;
+         return;
+     }
+ 
+@@ -476,9 +489,25 @@ void Pc_FpsHud_Draw(void)
+         s_winFrames = 0;
+     }
+     s_winFrames++;
++
++    /* One frame-time sample for the graph. */
++    if (s_lastFrameTick != 0)
++    {
++        float dt = (float)((double)(now - s_lastFrameTick) * 1000.0 / (double)freq);
++        if (dt < 0.0f) dt = 0.0f;
++        if (dt > 1000.0f) dt = 1000.0f;
++        s_frameMs[s_frameMsHead] = dt;
++        s_frameMsHead = (s_frameMsHead + 1) % FPS_OSD_HISTORY;
++        if (s_frameMsCount < FPS_OSD_HISTORY)
++            s_frameMsCount++;
++    }
++    s_lastFrameTick = now;
++
+     if (now - s_winStart >= freq / 2)
+     {
+-        s_fps       = (int)((double)s_winFrames * (double)freq / (double)(now - s_winStart) + 0.5);
++        double elapsed = (double)(now - s_winStart);
++        s_fps = (int)((double)s_winFrames * (double)freq / elapsed + 0.5);
++        s_ms  = (float)(elapsed * 1000.0 / (double)freq / (double)s_winFrames);
+         s_winStart  = now;
+         s_winFrames = 0;
+     }
+@@ -513,7 +542,7 @@ void Pc_FpsHud_Draw(void)
+     if (s_glReady != 1)
+         goto restore;
+ 
+-    snprintf(text, sizeof(text), "%d FPS", s_fps);
++    snprintf(text, sizeof(text), "%d FPS  %.1f ms", s_fps, s_ms);
+     px = (int)(0.026f * vpH);
+     if (px < 12) px = 12;
+     if (!s_texFps || px != s_fpsPx || strcmp(text, s_fpsBaked) != 0)
+@@ -524,6 +553,7 @@ void Pc_FpsHud_Draw(void)
+         s_texFps = fch_bake(rows, 1, (float)px, &s_fpsW, &s_fpsH);
+         s_fpsPx  = px;
+         strncpy(s_fpsBaked, text, sizeof(s_fpsBaked) - 1);
++        s_fpsBaked[sizeof(s_fpsBaked) - 1] = '\0';
+     }
+     if (!s_texFps)
+         goto restore;
+@@ -544,15 +574,37 @@ void Pc_FpsHud_Draw(void)
+ 
+ #define NX(p_) (-1.0f + 2.0f * (p_) / vpW)
+ #define NY(p_) (-1.0f + 2.0f * (p_) / vpH)
+-    margin = 0.02f * vpH;
+-    pad    = 0.008f * vpH;
+-    boxW   = s_fpsW + 2 * pad;
+-    boxH   = s_fpsH + 2 * pad;
++    margin  = 0.02f * vpH;
++    pad     = 0.008f * vpH;
++    graphH  = (float)px * 0.55f;
++    if (graphH < 8.0f) graphH = 8.0f;
++    boxW    = s_fpsW + 2 * pad;
++    boxH    = s_fpsH + 2 * pad + graphH + pad;
+     x = (corner == 2 || corner == 4) ? vpW - margin - boxW : margin;
+     y = (corner == 3 || corner == 4) ? margin : vpH - margin - boxH; /* bottom edge, GL y-up */
+     fch_quad(s_texWhite, NX(x), NY(y + boxH), NX(x + boxW), NY(y), 0.0f, 0.0f, 0.0f, 0.45f);
+-    fch_quad(s_texFps, NX(x + pad), NY(y + pad + s_fpsH), NX(x + pad + s_fpsW), NY(y + pad),
++    fch_quad(s_texFps, NX(x + pad), NY(y + boxH - pad), NX(x + pad + s_fpsW), NY(y + boxH - pad - s_fpsH),
+              1.0f, 1.0f, 1.0f, 0.95f);
++
++    /* Frame-time graph under the text: newest sample at the right edge. */
++    barSpace = boxW - 2 * pad;
++    barW = barSpace / (float)FPS_OSD_HISTORY;
++    for (i = 0; i < s_frameMsCount; i++)
++    {
++        int   idx = (s_frameMsHead - 1 - i + 2 * FPS_OSD_HISTORY) % FPS_OSD_HISTORY;
++        float t   = s_frameMs[idx];
++        float h   = t / 66.7f * graphH;
++        float r = 0.35f, g = 0.90f, b = 0.45f, bx, bw;
++        if (h > graphH) h = graphH;
++        if (h < 1.0f)   h = 1.0f;
++        if (t > 55.0f)      { r = 0.95f; g = 0.33f; b = 0.30f; }
++        else if (t > 36.0f) { r = 0.95f; g = 0.82f; b = 0.28f; }
++        slot = FPS_OSD_HISTORY - 1 - i;
++        bx = x + pad + (float)slot * barW;
++        bw = barW - 1.0f;
++        if (bw < 1.0f) bw = 1.0f;
++        fch_quad(s_texWhite, NX(bx), NY(y + pad + h), NX(bx + bw), NY(y + pad), r, g, b, 0.95f);
++    }
+ #undef NX
+ #undef NY
+ 

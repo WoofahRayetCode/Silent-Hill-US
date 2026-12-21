@@ -1,0 +1,58 @@
+# Freebuff Desktop local state.
+/.freebuff/
+
+# Game data, disc images, saves, logs and user mods.
+# Never commit these: they contain game data or private player data.
+Silent-Hill-PC/gamedata/*.bin
+Silent-Hill-PC/gamedata/*.BIN
+Silent-Hill-PC/gamedata/*.img
+Silent-Hill-PC/gamedata/*.iso
+Silent-Hill-PC/gamedata/*.cue
+Silent-Hill-PC/gamedata/save/
+Silent-Hill-PC/mods/
+*.bin
+*.BIN
+*.cue
+*.iso
+*.chd
+*.cso
+*.zip
+*.7z
+*.rar
+
+# Local player config (holds the RetroAchievements account name and token).
+# A fresh clone starts from Silent-Hill-PC/config.cfg.example.
+Silent-Hill-PC/config.cfg
+Silent-Hill-PC/config.cfg.local
+Silent-Hill-PC/*.log
+Silent-Hill-PC/sh_*.txt
+Silent-Hill-PC/NVIDIA Corporation/
+upstream-sh1pc/pc_port/*.log
+upstream-sh1pc/pc_port/sh_*.txt
+
+# Portable build toolchain (download with scripts/setup_msys2.sh).
+msys2/
+
+# Build output.
+upstream-sh1pc/pc_port/build/
+upstream-sh1pc/pc_port/build-*/
+upstream-sh1pc/pc_port/build_gen/*
+!upstream-sh1pc/pc_port/build_gen/extracted_data/
+upstream-sh1pc/pc_port/launcher/**/bin/
+upstream-sh1pc/pc_port/launcher/**/obj/
+*.log
+*.obj
+*.pdb
+*.user
+
+# Editor and OS clutter.
+__pycache__/
+*.pyc
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~

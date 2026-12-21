@@ -1,0 +1,81 @@
+# Silent Hill PC Port - project defaults
+# Copy this file to config.cfg before the first run (or let the launcher
+# create it), then sign in to RetroAchievements from the launcher.
+# config.cfg is not tracked in git because it stores your account name and
+# connect token. Every other setting uses the port's own default; the full
+# commented list is in upstream-sh1pc/pc_port/config.cfg and in the launcher.
+
+# Window / display: 1280x720 windowed. Change in the launcher, or edit here.
+# Common sizes: 1024x768, 1280x720, 1366x768, 1600x900, 1920x1080, 2560x1440,
+# 3840x2160, 2560x1080 (21:9), 3440x1440 (21:9).
+width = 1280
+height = 720
+fullscreen = 0
+vsync = 1
+fps_cap = 60
+
+# Performance OSD: frame rate (FPS), average frame time and a 60-frame graph in
+# a screen corner. 0 = off, 1 = top-left, 2 = top-right, 3 = bottom-left,
+# 4 = bottom-right. Also set it in the launcher (Perf OSD) or the in-game quick
+# menu (Debug Actions > FPS Display).
+fps_display = 0
+
+# Widescreen presentation: 0 = pillarbox (4:3), 1 = Hor+ (extra side view,
+# default), 2 = stretch. Works at 16:9 and wider (21:9, 32:9).
+# To stretch the whole picture to the window: set Pillarboxing to "Stretch" in
+# the launcher, or set widescreen_mode = 2 and menu_pillarbox = 0 here.
+widescreen_mode = 1
+menu_pillarbox = 1
+
+# RetroAchievements: softcore, matched to your own disc image by hash.
+# Sign in from the launcher (RetroAchievements button) to store the account
+# name and connect token in config.cfg.
+retroachievements = 1
+ra_sfx = playstation
+disable_culling = 1
+chara_face_anim2 = 1
+config_version = 13
+control_styles = classic:Classic (Default)|tps:Thirdperson Shooter|ots:Over the Shoulder|fps:First Person
+
+# ===========================================================================
+## Launcher (managed by the launcher - the game ignores these keys)
+# ===========================================================================
+launcher_simple_offered = 1
+launcher_realtime_offered = 1
+native_resolution = 0
+skip_intros = 0
+bullet_decals = 1
+renderer = gl
+shadow_resolution = 1024
+minimap = 1
+minimap_corner = 0
+preload_chunks = 1
+enable_debug_log = 0
+ray_tracing = 0
+use_pgxp = 0
+texture_filter = 0
+dithering = 1
+dither_resolution = 480
+scaling = 2
+menu_filter = 0
+msaa = 0
+post_process = 0
+tonemap = 0
+flashlight_mode = 0
+per_pixel_flashlight = 0
+flashlight_shadows = 0
+cutscene_line_gap_ms = 300
+audio_output = auto
+disc_image =
+randomizer = 0
+uncensored = 0
+language = auto
+menu_style = auto
+map = map0_s00
+simple_mode = 0
+launcher_seen_slickamogus_silent_hill_pc_nightly_realtime = 2026.12.19.7
+ra_username =
+ra_token =
+ra_hash_override =
+vol_fog = 1
+vol_fog_night = 1

@@ -1,0 +1,29 @@
+diff --git a/pc_port/src/fmv/fmv_player.cpp b/pc_port/src/fmv/fmv_player.cpp
+index 26c3c41..0433c76 100644
+--- a/pc_port/src/fmv/fmv_player.cpp
++++ b/pc_port/src/fmv/fmv_player.cpp
+@@ -322,6 +322,11 @@ static int s_fmvTexW = 0, s_fmvTexH = 0, s_fmvTexRgba = -1;
+ 
+ extern "C" GLuint GR_ScreenFBO(void);
+ 
++/* Widescreen presentation mode (PsyX_render.cpp): 2 = Stretch to the window.
++ * In that mode movies fill the whole target like the 3D picture and 2D menus,
++ * instead of keeping their 4:3 aspect ratio with bars on the sides. */
++extern int g_PcWidescreenMode;
++
+ static void DrawVideoFrameEx(const unsigned char* pixels, int image_w, int image_h, int rgba)
+ {
+     int windowWidth, windowHeight;
+@@ -352,7 +357,11 @@ static void DrawVideoFrameEx(const unsigned char* pixels, int image_w, int image
+     float window_aspect = (float)windowWidth / (float)windowHeight;
+ 
+     float scaleX, scaleY;
+-    if (video_aspect > window_aspect) {
++    if (g_PcWidescreenMode == 2) {
++        /* Stretch mode: fill the whole target, ignore the movie's aspect. */
++        scaleX = 1.0f;
++        scaleY = 1.0f;
++    } else if (video_aspect > window_aspect) {
+         scaleX = 1.0f;
+         scaleY = window_aspect / video_aspect;
+     } else {
