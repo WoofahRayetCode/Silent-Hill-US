@@ -8,11 +8,26 @@ no original PlayStation executable is run.
 
 The ready-to-play port is in `Silent-Hill-PC/`. The source is in `upstream-sh1pc/`.
 
+![Silent Hill title screen](screenshots/01-title-screen.jpg)
+
+## Screenshots
+
+All captures are from the running port at 1280x720. `screenshots/` holds the files.
+
+| | |
+| --- | --- |
+| ![Title screen, 4:3 menus pillarboxed on a 16:9 window](screenshots/01-title-screen.jpg) | ![Opening movie, Lisa, 4:3 aspect kept](screenshots/02-opening-movie.jpg) |
+| **Title screen.** Hor+ widescreen with the 2D menus kept at 4:3. | **Opening movie.** FMV keeps its own 4:3 aspect in Hor+ mode. |
+| ![Harry on the foggy bridge in Old Silent Hill](screenshots/03-foggy-streets.jpg) | ![Harry facing an Air Screamer](screenshots/04-air-screamer.jpg) |
+| **Foggy streets.** 16:9 picture fills the window, with the minimap top left. | **Air Screamer.** First enemy on the street. |
+| ![Stretch mode with the performance OSD top right](screenshots/05-stretch-mode-and-perf-osd.jpg) | |
+| **Stretch mode and Perf OSD.** Pillarboxing set to **Stretch** fills the window; **Perf OSD** top right shows FPS, frame time and the frame-time graph. | |
+
 ## What a fresh clone does not include
 
 A fresh clone contains the ready-to-play package (`Silent-Hill-PC/` without the disc
-image and your config), the launchers, scripts, patches and licenses. It does not
-contain:
+image and your config), the launchers, scripts, patches, screenshots and licenses. It
+does not contain:
 
 - `Silent-Hill-PC\gamedata\Silent Hill (USA).bin`: the game disc image. Put your own
   USA disc image there (see **Status** below).
@@ -205,6 +220,7 @@ source. There is no extra recompile step that uses the disc image:
 | Input (seen on screen) | Space opens the inventory; pause menu (Continue / Quick Menu / Save / Load / Option / Exit) opens and Continue resumes; holding Up walks Harry forward and the camera follows |
 | Stretch option | Launcher **Pillarboxing → Stretch** saves `widescreen_mode = 2` and `menu_pillarbox = 0`; title screen, 3D gameplay and the opening cutscene movie filled the whole 1280x720 window with no bars (seen on screen with the rebuilt exe) |
 | Performance OSD | Launcher **Perf OSD → Top Right** saves `fps_display = 2` and starts the game; in gameplay the top-right corner showed the overlay: frame rate, frame time in ms and the frame-time graph (seen on screen) |
+| Screenshots | Captured in game at 1280x720 from the running port (`screenshots/`): title screen, opening movie, foggy streets, Air Screamer, and Stretch mode with Perf OSD (60 FPS shown) |
 | Portable MSYS2 + rebuild | `msys2/msys64` installed in the project; source built with `build.sh` and the patched exe and map DLLs copied to `Silent-Hill-PC/` |
 | Audio | Not checked by ear |
 | Live RetroAchievements sign-in, physical controllers, full playthrough | Not tested |
@@ -217,6 +233,7 @@ source. There is no extra recompile step that uses the disc image:
 | `Silent-Hill-PC/` | Ready-to-play port: `SilentHillPC.exe`, `SilentHillPC_Launcher.exe`, DLLs, `maps/`, `gamedata/` (put the `.bin` here), `licenses/`, `config.cfg` |
 | `upstream-sh1pc/` | Upstream source (decompilation + `pc_port/`), PsyCross and rcheevos submodules. A git submodule pinned to the upstream commit |
 | `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
+| `screenshots/` | Captures from the running port: title, opening movie, streets, Air Screamer, Stretch mode with Perf OSD |
 | `msys2/msys64/` | Portable MSYS2 with the MinGW-w64 build packages (gitignored; make it with `scripts/setup_msys2.sh`) |
 | `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` |
 | `scripts/import_disc.sh` | Extract the Redump zip into `gamedata` |
