@@ -1,3 +1,76 @@
+diff --git a/pc_port/CMakeLists.txt b/pc_port/CMakeLists.txt
+index c11739e..70b79e2 100644
+--- a/pc_port/CMakeLists.txt
++++ b/pc_port/CMakeLists.txt
+@@ -6,11 +6,13 @@ set(CMAKE_CXX_STANDARD 17)
+ 
+ # No CMAKE_BUILD_TYPE meant -O0 for the whole game (engine, PsyCross and every
+ # map DLL), and release-nightly.ps1 ships this build dir -- so every release so
+-# far was unoptimized. RelWithDebInfo keeps -g for the open crash
+-# investigations. Callers who pass -DCMAKE_BUILD_TYPE explicitly still win.
++# far was unoptimized. Release (-O3) is now the default: it is the build that
++# ships, and -O2 cost measurable frame time. -g1 (below) keeps just the
++# function and line tables that crash logs and profiles need. Callers who pass
++# -DCMAKE_BUILD_TYPE explicitly still win.
+ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+-    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+-    message(STATUS "CMAKE_BUILD_TYPE unset -> defaulting to RelWithDebInfo")
++    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
++    message(STATUS "CMAKE_BUILD_TYPE unset -> defaulting to Release")
+ endif()
+ 
+ # The decomp is MIPS-faithful C: it type-puns through incompatible pointers and
+@@ -19,6 +21,22 @@ endif()
+ # almost nothing and keep the generated code honest to what the source means.
+ add_compile_options(-fno-strict-aliasing -fwrapv)
+ 
++# Release keeps minimal debug info (function names and line tables, no local
++# variables) so crash logs and sampling profiles can still name code.
++if(NOT MSVC)
++    add_compile_options($<$<CONFIG:Release>:-g1>)
++    add_link_options($<$<CONFIG:Release>:-g1>)
++endif()
++
++# Phase 2 perf: target x86-64-v3 (AVX2, FMA, BMI1/2), supported by Intel
++# Haswell (2013) and AMD Excavator (2015) and newer. Passed to the link line
++# too so LTO optimizes with the same target and language rules.
++string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _sh_proc_lower)
++if(NOT MSVC AND NOT APPLE AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND _sh_proc_lower MATCHES "x86_64|amd64")
++    add_compile_options(-march=x86-64-v3)
++    add_link_options(-march=x86-64-v3 -fno-strict-aliasing -fwrapv)
++endif()
++
+ # Build everything position-independent. On Linux the map overlays are .so
+ # shared objects that link the static psycross_static archive; linking a
+ # static (non-PIC) archive into a shared object fails, so force PIC globally.
+@@ -854,6 +872,27 @@ elseif(SH_BUILD_MAP_DLLS)
+     add_subdirectory(maps)
+ endif()
+ 
++# =============================================================================
++# Link-time optimization (Phase 2 perf)
++# =============================================================================
++# LTO is on for the third-party static libraries only (rcheevos, Lua).
++# It is NOT used for SilentHillPC or PsyCross: with binutils 2.47 and GCC 16,
++# LTO resolves their globals to an absolute placeholder (0xC0000000) under
++# --export-all-symbols. 7,443 exports in the exe got that RVA, which breaks
++# both consumers of the export table: map DLLs import exe functions through
++# the generated import library (each DLL aborted in the MinGW pseudo-reloc
++# fixup at load), and the RetroAchievements memory map resolves game globals
++# with GetProcAddress (it read a wild address). Normal objects give those
++# symbols real exported addresses and function thunks.
++if(NOT MSVC AND NOT APPLE)
++    foreach(_sh_lto_target rcheevos_static lua_static)
++        if(TARGET ${_sh_lto_target})
++            set_target_properties(${_sh_lto_target} PROPERTIES
++                INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
++        endif()
++    endforeach()
++endif()
++
+ # =============================================================================
+ # Install
+ # =============================================================================
 diff --git a/pc_port/config.cfg b/pc_port/config.cfg
 index 2bf0588..75d45c3 100644
 --- a/pc_port/config.cfg
@@ -850,6 +923,72 @@ index cf976c7..03a9f8d 100644
 +    }
  #undef NX
  #undef NY
+ 
+diff --git a/pc_port/src/pc_retroachievements.c b/pc_port/src/pc_retroachievements.c
+index 7c19512..4a285b2 100644
+--- a/pc_port/src/pc_retroachievements.c
++++ b/pc_port/src/pc_retroachievements.c
+@@ -442,6 +442,9 @@ static void Pc_RaBuildMap(void)
+     RA_MAP(0x0C3BB8u, g_Item_MapLoadableItems);
+     RA_MAP(0x0C4478u, g_ActiveCollisionTriggers);
+     RA_MAP(0x0C489Cu, g_Demo_IsLoadingChunks);
++
++    /* Pc_RaReadMemory binary-searches this table. */
++    qsort(s_map, (size_t)s_mapCount, sizeof(*s_map), Pc_RaMapCompare);
+ }
+ 
+ /* Unmapped-read reporting: the official set's exact address list isn't known
+@@ -522,7 +525,6 @@ static const unsigned char s_bootId[] = {
+ static uint32_t Pc_RaReadMemory(uint32_t address, uint8_t* buffer,
+                                 uint32_t num_bytes, rc_client_t* client)
+ {
+-    int i;
+     (void)client;
+ 
+     if (num_bytes == 0)
+@@ -537,17 +539,34 @@ static uint32_t Pc_RaReadMemory(uint32_t address, uint8_t* buffer,
+         return n;
+     }
+ 
+-    for (i = 0; i < s_mapCount; i++)
++    /* s_map is sorted by start (qsort at the end of both map builders) and its
++     * regions do not overlap. Find the last region that starts at or before the
++     * address and test that one. The previous linear scan walked all 1600+
++     * entries on every read; a sampling profile put 7% of the process there. */
+     {
+-        const s_RaRegion* r = &s_map[i];
+-        if (address >= r->start && address < r->start + r->size)
++        int lo = 0;
++        int hi = s_mapCount;
++
++        while (lo < hi)
+         {
+-            const uint32_t avail = r->start + r->size - address;
+-            const uint32_t n     = (num_bytes < avail) ? num_bytes : avail;
+-            if (buffer)
+-                memcpy(buffer, (const u8*)r->native + (address - r->start), n);
+-            Pc_RaNoteRead(address, 1);
+-            return n;
++            const int mid = lo + ((hi - lo) >> 1);
++            if (s_map[mid].start <= address)
++                lo = mid + 1;
++            else
++                hi = mid;
++        }
++        if (lo > 0)
++        {
++            const s_RaRegion* r = &s_map[lo - 1];
++            if (address < r->start + r->size)
++            {
++                const uint32_t avail = r->start + r->size - address;
++                const uint32_t n     = (num_bytes < avail) ? num_bytes : avail;
++                if (buffer)
++                    memcpy(buffer, (const u8*)r->native + (address - r->start), n);
++                Pc_RaNoteRead(address, 1);
++                return n;
++            }
+         }
+     }
  
 diff --git a/src/screens/options/options.c b/src/screens/options/options.c
 index 5fb4dd9..015a75d 100644

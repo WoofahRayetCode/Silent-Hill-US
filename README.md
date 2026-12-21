@@ -232,7 +232,7 @@ source. There is no extra recompile step that uses the disc image:
 | `Play Silent Hill.bat`, `Silent Hill Launcher.bat` | Top-level launchers |
 | `Silent-Hill-PC/` | Ready-to-play port: `SilentHillPC.exe`, `SilentHillPC_Launcher.exe`, DLLs, `maps/`, `gamedata/` (put the `.bin` here), `licenses/`, `config.cfg` |
 | `upstream-sh1pc/` | Upstream source (decompilation + `pc_port/`), PsyCross and rcheevos submodules. A git submodule pinned to the upstream commit |
-| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
+| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, Release -O3 / x86-64-v3 build flags, RetroAchievements read lookup, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
 | `screenshots/` | Captures from the running port: title, opening movie, streets, Air Screamer, Stretch mode with Perf OSD |
 | `msys2/msys64/` | Portable MSYS2 with the MinGW-w64 build packages (gitignored; make it with `scripts/setup_msys2.sh`) |
 | `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` |
@@ -258,7 +258,11 @@ To rebuild the exe from source:
    `mingw-w64-x86_64-gcc cmake ninja SDL2 openal libjpeg-turbo pkgconf ffmpeg`.
 2. Run `bash scripts/rebuild.sh`. It applies the local patches if needed, runs
    `upstream-sh1pc/pc_port/build.sh` inside the portable MSYS2, then copies the new
-   `SilentHillPC.exe` and map DLLs into `Silent-Hill-PC/`.
+   `SilentHillPC.exe` and map DLLs into `Silent-Hill-PC/`. The build uses Release
+   (`-O3`), `-march=x86-64-v3` and links the rcheevos and Lua static libraries with
+   LTO. If you already have an old build folder, delete
+   `upstream-sh1pc/pc_port/build/CMakeCache.txt` (or run `./build.sh configure`) so
+   the new build type and flags apply.
 
 The launcher is a separate .NET Framework project in
 `upstream-sh1pc/pc_port/launcher/SilentHillPC_Launcher/`. Build it with MSBuild
@@ -277,6 +281,16 @@ The local changes to upstream source are:
   (`pc_port/launcher/Form1.Simple.cs`, `pc_port/src/pc_config.c`,
   `pc_port/include/pc_config.h`, `src/screens/options/options.c`, plus the
   launcher's `Loc.Strings.Simple.cs`);
+- the Release build flags (`pc_port/CMakeLists.txt`): Release (`-O3`) is the default
+  build type, code targets `x86-64-v3` (AVX2, FMA, BMI1/2), and Release keeps
+  minimal debug info (`-g1`). LTO is on for the rcheevos and Lua static libraries
+  only. It is not used for the exe or PsyCross: with binutils 2.47 and GCC 16,
+  LTO exports their symbols with a placeholder RVA (`0xC0000000`), which breaks
+  the map DLL import library and the RetroAchievements symbol lookup;
+- the RetroAchievements memory lookup (`pc_port/src/pc_retroachievements.c`):
+  `Pc_RaReadMemory` binary-searches the sorted region table instead of scanning
+  all 1,600+ entries on every read (the Phase 2 sampling profile put 7% of
+  process CPU in that loop). The built-in fallback map is sorted as well;
 - the default `fps_display = 0` entry and notes in `pc_port/config.cfg` (also
   embedded in the launcher as its default config).
 
