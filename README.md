@@ -232,7 +232,7 @@ source. There is no extra recompile step that uses the disc image:
 | `Play Silent Hill.bat`, `Silent Hill Launcher.bat` | Top-level launchers |
 | `Silent-Hill-PC/` | Ready-to-play port: `SilentHillPC.exe`, `SilentHillPC_Launcher.exe`, DLLs, `maps/`, `gamedata/` (put the `.bin` here), `licenses/`, `config.cfg` |
 | `upstream-sh1pc/` | Upstream source (decompilation + `pc_port/`), PsyCross and rcheevos submodules. A git submodule pinned to the upstream commit |
-| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
+| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
 | `screenshots/` | Captures from the running port: title, opening movie, streets, Air Screamer, Stretch mode with Perf OSD |
 | `msys2/msys64/` | Portable MSYS2 with the MinGW-w64 build packages (gitignored; make it with `scripts/setup_msys2.sh`) |
 | `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` |
@@ -271,6 +271,12 @@ The local changes to upstream source are:
   `pc_port/patches/fmv-stretch-mode.patch`);
 - the performance overlay (`pc_port/src/pc_freecam_hud.c`: FPS, frame time in ms and
   the frame-time graph, using the existing `fps_display` corner setting);
+- the **Enhanced: Performance** preset (60 FPS cap, 0.75 render scale on 4K
+  screens) and the preset defaults for view culling (on for Low Spec and Normal)
+  and volumetric fog (off for Performance) in the launcher and game preset tables
+  (`pc_port/launcher/Form1.Simple.cs`, `pc_port/src/pc_config.c`,
+  `pc_port/include/pc_config.h`, `src/screens/options/options.c`, plus the
+  launcher's `Loc.Strings.Simple.cs`);
 - the default `fps_display = 0` entry and notes in `pc_port/config.cfg` (also
   embedded in the launcher as its default config).
 

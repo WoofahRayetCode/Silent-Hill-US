@@ -77,5 +77,7 @@ launcher_seen_slickamogus_silent_hill_pc_nightly_realtime = 2026.12.19.7
 ra_username =
 ra_token =
 ra_hash_override =
-vol_fog = 1
-vol_fog_night = 1
+# Volumetric fog is off by default: it costs frame rate. Turn it on in the
+# launcher, or pick a preset from Normal up.
+vol_fog = 0
+vol_fog_night = 0

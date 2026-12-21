@@ -15,6 +15,31 @@ index 2bf0588..75d45c3 100644
  # Let fps_cap apply to screens that aren't gameplay: the main menu, the options
  # screens (title and in-game), the map screens and the cursor puzzles. Those have
  # nothing running underneath them, so there is nothing for a higher rate to
+diff --git a/pc_port/include/pc_config.h b/pc_port/include/pc_config.h
+index 98d8561..959e8b7 100644
+--- a/pc_port/include/pc_config.h
++++ b/pc_port/include/pc_config.h
+@@ -755,12 +755,14 @@ void PcConfig_SaveKeyValue(const char* key, const char* value);
+ /* cutscene_letterbox on/off, saved (quick menu and the console's letterbox). */
+ void PcConfig_LetterboxToggle(void);
+ 
+-/* The RT presets are Normal, High and Ultra with ray-traced shadows,
+- * reflections and ambient occlusion on: RT Normal traces at half size with
+- * few rays, RT Ultra at full size with the most. They are offered only where
+- * the ray tracer is built (the Windows desktop build); PC_SIMPLE_COUNT is the
+- * number of presets this build offers. */
+-enum { PC_SIMPLE_CUSTOM = -1, PC_SIMPLE_ORIGINAL = 0, PC_SIMPLE_LOW, PC_SIMPLE_NORMAL, PC_SIMPLE_HIGH, PC_SIMPLE_ULTRA,
++/* The presets are Original, Low Spec, Performance (Low Spec with a 60 fps cap
++ * and a lower render size on 4K screens), Normal, High and Ultra. The RT
++ * presets are Normal, High and Ultra with ray-traced shadows, reflections and
++ * ambient occlusion on: RT Normal traces at half size with few rays, RT Ultra
++ * at full size with the most. They are offered only where the ray tracer is
++ * built (the Windows desktop build); PC_SIMPLE_COUNT is the number of presets
++ * this build offers. */
++enum { PC_SIMPLE_CUSTOM = -1, PC_SIMPLE_ORIGINAL = 0, PC_SIMPLE_LOW, PC_SIMPLE_PERFORMANCE, PC_SIMPLE_NORMAL, PC_SIMPLE_HIGH, PC_SIMPLE_ULTRA,
+        PC_SIMPLE_RT_NORMAL, PC_SIMPLE_RT_HIGH, PC_SIMPLE_RT_ULTRA, PC_SIMPLE_ALL };
+ #if defined(_WIN32) && !defined(SH_UWP)
+ #define PC_SIMPLE_COUNT PC_SIMPLE_ALL
 diff --git a/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs b/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs
 index e339e3a..b1689eb 100644
 --- a/pc_port/launcher/SilentHillPC_Launcher/Form1.Designer.cs
@@ -302,6 +327,110 @@ index e339e3a..b1689eb 100644
              this.Controls.Add(this.filteringLabel);
              this.Controls.Add(this.comboFiltering);
              this.Controls.Add(this.comboDithering);
+diff --git a/pc_port/launcher/SilentHillPC_Launcher/Form1.Simple.cs b/pc_port/launcher/SilentHillPC_Launcher/Form1.Simple.cs
+index e3b1fd1..caf060f 100644
+--- a/pc_port/launcher/SilentHillPC_Launcher/Form1.Simple.cs
++++ b/pc_port/launcher/SilentHillPC_Launcher/Form1.Simple.cs
+@@ -66,16 +66,17 @@ public partial class Form1
+     private readonly Dictionary<Control, SimpleHome> _simpleHomes = new Dictionary<Control, SimpleHome>();
+ 
+     private const string SimpleTitle = "SILENT HILL PC";
+-    private const int SimpleCustom = 8; // the list's last row; never clicked, only shown
++    private const int SimpleCustom = 9; // the list's last row; never clicked, only shown
+     private static readonly string[] SimplePresetNames =
+     {
+-        "Original", "Enhanced: Low Spec", "Enhanced: Normal", "Enhanced: High Quality", "Enhanced: Ultra Quality",
++        "Original", "Enhanced: Low Spec", "Enhanced: Performance", "Enhanced: Normal", "Enhanced: High Quality", "Enhanced: Ultra Quality",
+         "Enhanced: RT Normal", "Enhanced: RT High", "Enhanced: RT Ultra", "Custom",
+     };
+     private static readonly string[] SimplePresetAbout =
+     {
+         "The game as it was on the PlayStation: its own resolution, 30 fps and the original lighting.",
+         "Desktop resolution and smooth textures with no extra effects. For older or integrated graphics.",
++        "Same as Low Spec with a 60 FPS limit and 75% render size on 4K screens. For a steady frame rate.",
+         "Desktop resolution, no FPS limit, 2x antialiasing, sharper textures and flashlight shadows.",
+         "4x antialiasing and the modern flashlight with detailed shadows.",
+         "8x antialiasing, the highest shadow detail and the whole town in view through thinner fog. For powerful graphics cards.",
+@@ -456,15 +457,15 @@ public partial class Form1
+     // ---- presets: the same table as the game's PcConfig_SimplePresetValues ----
+ 
+     // The RT presets are Normal, High and Ultra with ray tracing on.
+-    private static int SimpleRtLevel(int id) { return id >= 5 && id <= 7 ? id - 4 : 0; }
++    private static int SimpleRtLevel(int id) { return id >= 6 && id <= 8 ? id - 5 : 0; }
+ 
+     private static Dictionary<string, string> SimplePresetValues(int id)
+     {
+         int rt = SimpleRtLevel(id);
+-        if (rt > 0) id = rt + 1;
++        if (rt > 0) id = rt + 2;
+         var v = new Dictionary<string, string>
+         {
+-            { "disable_culling", id >= 2 ? "1" : "0" }, { "chara_face_anim2", id >= 2 ? "1" : "0" },
++            { "disable_culling", (rt > 0 || id >= 4) ? "1" : "0" }, { "chara_face_anim2", id >= 3 ? "1" : "0" },
+             { "preload_chunks", "1" }, { "fog_strength", "1.00" }, { "whole_map_exteriors", "2" },
+         };
+         if (id == 0)
+@@ -475,12 +476,12 @@ public partial class Form1
+         }
+         else
+         {
+-            string[] filter = { "0", "1", "4", "5", "6" }, msaa = { "0", "0", "2", "4", "8" };
+-            string[] flash = { "0", "0", "1", "3", "3" }, shadow = { "1024", "512", "2048", "4096", "8192" };
+-            v["native_resolution"] = "0"; v["vsync"] = "1"; v["fps_cap"] = "0"; v["use_pgxp"] = "1";
++            string[] filter = { "0", "1", "1", "4", "5", "6" }, msaa = { "0", "0", "0", "2", "4", "8" };
++            string[] flash = { "0", "0", "0", "1", "3", "3" }, shadow = { "1024", "512", "512", "2048", "4096", "8192" };
++            v["native_resolution"] = "0"; v["vsync"] = "1"; v["fps_cap"] = id == 2 ? "60" : "0"; v["use_pgxp"] = "1";
+             v["bullet_decals"] = "1"; v["widescreen_mode"] = "1"; v["menu_pillarbox"] = "1";
+             v["texture_filter"] = filter[id]; v["msaa"] = msaa[id];
+-            if (id >= 3)
++            if (id >= 4)
+             {
+                 // High and RT High up draw the town to 160 m (4 cells, as the
+                 // game's presets); the volumetric fog stands in for the game's
+@@ -490,16 +491,16 @@ public partial class Form1
+             }
+             v["flashlight_mode"] = flash[id]; v["shadow_resolution"] = shadow[id];
+         }
+-        // Low Spec goes without PGXP: it adds about half as many draw calls again.
+-        if (id == 1) v["use_pgxp"] = "0";
++        // Low Spec and Performance go without PGXP: it adds about half as many draw calls again.
++        if (id == 1 || id == 2) v["use_pgxp"] = "0";
+         // Per-pixel lighting from Normal up; add-on characters per vertex below
+         // Normal, to match the stock cast; Hero Light (medium) from High up.
+-        v["per_pixel_lighting"]    = id >= 2 ? "1" : "0";
+-        v["chara_per_pixel_light"] = id >= 2 ? "1" : "0";
+-        if (id >= 3) v["hero_light"] = "2";
++        v["per_pixel_lighting"]    = id >= 3 ? "1" : "0";
++        v["chara_per_pixel_light"] = id >= 3 ? "1" : "0";
++        if (id >= 4) v["hero_light"] = "2";
+         // Volumetric fog from Normal up and in every RT preset; where the town
+         // is not drawn it lies on the game's fog.
+-        v["vol_fog"] = id >= 2 || rt > 0 ? "1" : "0";
++        v["vol_fog"] = id >= 3 || rt > 0 ? "1" : "0";
+         if (v["vol_fog"] == "1" && !v.ContainsKey("world_visibility")) v["world_visibility"] = "0";
+         // Ray-traced shadows, reflections and ambient occlusion: the RT presets.
+         // Half size and few rays on RT Normal, the full picture above it.
+@@ -559,7 +560,7 @@ public partial class Form1
+                 // needs it not switched off.
+                 if (kv.Key == "whole_map_exteriors")
+                 {
+-                    if ((id == 4 || id == 6 || id == 7) && config.Get(kv.Key, "2").Trim() == "0") { same = false; break; }
++                    if ((id == 5 || id == 7 || id == 8) && config.Get(kv.Key, "2").Trim() == "0") { same = false; break; }
+                     continue;
+                 }
+                 // A config from before the switch existed: an effect on was ray tracing on.
+@@ -581,8 +582,9 @@ public partial class Form1
+         // Ray tracing runs beside the native OpenGL renderer only.
+         if (SimpleRtLevel(id) > 0) config.Set("renderer", "gl");
+         // Not part of the preset's match: the scale stays the player's to change.
+-        // Low Spec renders a 1080p screen at 0.7.
+-        config.Set("render_scale", id == 1 && Screen.PrimaryScreen.Bounds.Height == 1080 ? "0.70" : "1.00");
++        // Low Spec renders a 1080p screen at 0.7; Performance a 4K screen at 0.75.
++        int screenH = Screen.PrimaryScreen.Bounds.Height;
++        config.Set("render_scale", id == 1 && screenH == 1080 ? "0.70" : (id == 2 && screenH >= 2160 ? "0.75" : "1.00"));
+         string fm = config.Get("flashlight_mode", "0").Trim();
+         config.Set("per_pixel_flashlight", fm != "0" ? "1" : "0");
+         config.Set("flashlight_shadows", (fm == "1" || fm == "3") ? "1" : "0");
 diff --git a/pc_port/launcher/SilentHillPC_Launcher/Form1.cs b/pc_port/launcher/SilentHillPC_Launcher/Form1.cs
 index b508ae5..9e59e34 100644
 --- a/pc_port/launcher/SilentHillPC_Launcher/Form1.cs
@@ -399,6 +528,37 @@ index b508ae5..9e59e34 100644
          /* Filtering and Dithering are independent keys. psx_dither is deliberately
           * not written back: it only exists so an old config still loads, and
           * leaving it alone keeps it from overriding these two on the next boot. */
+diff --git a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.Simple.cs b/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.Simple.cs
+index 2f20682..3c809c4 100644
+--- a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.Simple.cs
++++ b/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.Simple.cs
+@@ -86,6 +86,8 @@ namespace SilentHillPC_Launcher
+                 new[]{ "Mejorado: Normal", "Aprimorado: Normal", "Amélioré : Normal", "Verbessert: Normal", "Migliorato: Normale", "強化: 標準", "增强: 标准", "Улучшенный: обычный", "Ulepszony: normalny" } },
+             { "Enhanced: Low Spec",
+                 new[]{ "Mejorado: Equipo modesto", "Aprimorado: PC modesto", "Amélioré : Petite config", "Verbessert: Schwache Hardware", "Migliorato: PC modesto", "強化: 低スペック", "增强: 低配置", "Улучшенный: слабый ПК", "Ulepszony: słabszy sprzęt" } },
++            { "Enhanced: Performance",
++                new[]{ "Mejorado: Rendimiento", "Aprimorado: Desempenho", "Amélioré : Performance", "Verbessert: Leistung", "Migliorato: Prestazioni", "強化: パフォーマンス", "增强: 性能", "Улучшенный: производительность", "Ulepszony: wydajność" } },
+             { "Enhanced: High Quality",
+                 new[]{ "Mejorado: Calidad alta", "Aprimorado: Qualidade alta", "Amélioré : Haute qualité", "Verbessert: Hohe Qualität", "Migliorato: Qualità alta", "強化: 高画質", "增强: 高画质", "Улучшенный: высокое качество", "Ulepszony: wysoka jakość" } },
+             { "Enhanced: Ultra Quality",
+@@ -123,6 +125,17 @@ namespace SilentHillPC_Launcher
+                     "桌面分辨率和平滑纹理，无额外特效。适合较旧的显卡或集成显卡。",
+                     "Разрешение рабочего стола и сглаженные текстуры без доп. эффектов. Для старых и встроенных видеокарт.",
+                     "Rozdzielczość pulpitu i wygładzone tekstury bez dodatkowych efektów. Dla starszych lub zintegrowanych kart." } },
++            { "Same as Low Spec with a 60 FPS limit and 75% render size on 4K screens. For a steady frame rate.",
++                new[]{
++                    "Igual que Equipo modesto con límite de 60 FPS y render al 75% en pantallas 4K. Para una tasa de fotogramas estable.",
++                    "Igual ao PC modesto com limite de 60 FPS e renderização a 75% em telas 4K. Para uma taxa de quadros estável.",
++                    "Comme Petite config avec une limite de 60 ips et un rendu à 75 % sur les écrans 4K. Pour une cadence stable.",
++                    "Wie Schwache Hardware mit 60-FPS-Limit und 75 % Renderauflösung auf 4K-Bildschirmen. Für eine stabile Bildrate.",
++                    "Come PC modesto con limite di 60 FPS e rendering al 75% sugli schermi 4K. Per una frequenza stabile.",
++                    "低スペックと同じ設定に60fps制限と4K画面での75%描画を追加。安定したフレームレート向け。",
++                    "与低配置相同，但限制 60 帧并在 4K 屏幕上以 75% 渲染。适合稳定的帧率。",
++                    "Как слабый ПК, но с лимитом 60 кадров/с и рендером 75% на 4K-экранах. Для стабильной частоты кадров.",
++                    "To samo co słabszy sprzęt, ale z limitem 60 kl./s i renderem 75% na ekranach 4K. Dla stabilnej liczby klatek." } },
+             { "4x antialiasing and the modern flashlight with detailed shadows.",
+                 new[]{
+                     "Antialiasing 4x y la linterna moderna con sombras detalladas.",
 diff --git a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs b/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs
 index e18d629..50d7dd4 100644
 --- a/pc_port/launcher/SilentHillPC_Launcher/Loc.Strings.cs
@@ -474,6 +634,77 @@ index 26c3c41..0433c76 100644
          scaleX = 1.0f;
          scaleY = window_aspect / video_aspect;
      } else {
+diff --git a/pc_port/src/pc_config.c b/pc_port/src/pc_config.c
+index 01eabc8..e15497c 100644
+--- a/pc_port/src/pc_config.c
++++ b/pc_port/src/pc_config.c
+@@ -2181,6 +2181,7 @@ static void PcConfig_SimplePresetValues(int p, SimplePreset* v)
+         static const struct { int filter, msaa, flash, shadow; } q[PC_SIMPLE_ULTRA + 1] = {
+             { 0, 0, 0, 1024 },
+             { 1, 0, 0, 512  },   /* Low Spec: bilinear, classic flashlight */
++            { 1, 0, 0, 512  },   /* Performance: as Low Spec, 60 fps cap */
+             { 4, 2, 1, 2048 },   /* Normal: 4x anisotropic, classic + shadows */
+             { 5, 4, 3, 4096 },   /* High: 8x anisotropic, modern + shadows */
+             { 6, 8, 3, 8192 },   /* Ultra: 16x anisotropic */
+@@ -2189,24 +2190,31 @@ static void PcConfig_SimplePresetValues(int p, SimplePreset* v)
+         v->filter = q[p].filter; v->msaa   = q[p].msaa;   v->pgxp   = 1;
+         v->flash  = q[p].flash;  v->shadow = q[p].shadow; v->decals = 1;
+         /* PGXP splits the world into about half as many draw calls again,
+-         * which took an Xbox One from 30 fps to 20: Low Spec goes without. */
+-        if (p == PC_SIMPLE_LOW)
++         * which took an Xbox One from 30 fps to 20: Low Spec and Performance
++         * go without. */
++        if (p == PC_SIMPLE_LOW || p == PC_SIMPLE_PERFORMANCE)
+             v->pgxp = 0;
++        /* A steady frame rate on a 60 Hz display. */
++        if (p == PC_SIMPLE_PERFORMANCE)
++            v->fps = 60;
+     }
+ }
+ 
+ /* What a preset sets the render scale to: Low Spec renders a 1080p display at
+- * 0.7, everything else at the full size. -1 = the display is not known yet
+- * (video is not up), and the caller leaves the scale for later. */
++ * 0.7, Performance a 4K display at 0.75, everything else at the full size.
++ * -1 = the display is not known yet (video is not up), and the caller leaves
++ * the scale for later. */
+ static float PcConfig_SimplePresetScale(int p)
+ {
+     SDL_DisplayMode dm;
+ 
+-    if (p != PC_SIMPLE_LOW)
++    if (p != PC_SIMPLE_LOW && p != PC_SIMPLE_PERFORMANCE)
+         return 1.0f;
+     if (!SDL_WasInit(SDL_INIT_VIDEO) || SDL_GetDesktopDisplayMode(0, &dm) != 0 || dm.h <= 0)
+         return -1.0f;
+-    return dm.h == 1080 ? 0.7f : 1.0f;
++    if (p == PC_SIMPLE_LOW)
++        return dm.h == 1080 ? 0.7f : 1.0f;
++    return dm.h >= 2160 ? 0.75f : 1.0f;
+ }
+ 
+ static int s_presetScalePending = -1; /* the preset whose scale waits for the display */
+@@ -2336,13 +2344,13 @@ void PcConfig_SimplePresetApply(int p)
+         g_PcConfig.rtShadowSamples = v.rtRays;
+         g_PcConfig.rtAoSamples     = v.rtAoRays;
+     }
+-    /* Culling only in Original and Low Spec, where the draw calls it saves
+-     * matter most. Above them it is off: with the game's fog it dropped parts
+-     * of the world that were in the picture (detail models, building faces in
+-     * the opening's cutscenes). */
+-    g_PcConfig.disableCulling     = (p > PC_SIMPLE_LOW);
+-    /* Faces that blink and talk above Low Spec; the player may turn them off. */
+-    g_PcConfig.charaFaceAnim      = (p > PC_SIMPLE_LOW);
++    /* Culling in Original, Low Spec, Performance and Normal, where the draw
++     * calls it saves matter most. From High up it is off: with the game's fog
++     * it dropped parts of the world that were in the picture (detail models,
++     * building faces in the opening's cutscenes). */
++    g_PcConfig.disableCulling     = (p > PC_SIMPLE_NORMAL);
++    /* Faces that blink and talk from Normal up; the player may turn them off. */
++    g_PcConfig.charaFaceAnim      = (p >= PC_SIMPLE_NORMAL);
+     g_PcConfig.preloadChunks      = v.preload;
+     g_PcConfig.fogStrength        = v.fog;
+     g_PcConfig.wholeMapExteriors  = v.town ? 1 : d->wholeMapExteriors;
 diff --git a/pc_port/src/pc_freecam_hud.c b/pc_port/src/pc_freecam_hud.c
 index cf976c7..03a9f8d 100644
 --- a/pc_port/src/pc_freecam_hud.c
@@ -620,3 +851,25 @@ index cf976c7..03a9f8d 100644
  #undef NX
  #undef NY
  
+diff --git a/src/screens/options/options.c b/src/screens/options/options.c
+index 5fb4dd9..015a75d 100644
+--- a/src/screens/options/options.c
++++ b/src/screens/options/options.c
+@@ -210,7 +210,7 @@ static const char* const LBL_FLMODE[] = { "Classic", "C_+_Shadows", "Modern", "M
+ static const char* const LBL_MMCNR[]  = { "Top_L", "Top_R", "Bottom_L", "Bottom_R" };
+ static const char* const LBL_MMMODE[] = { "Off", "Square", "Circle" };
+ static const char* const LBL_WHZ[]    = { "30_Hz", "60_Hz" };
+-static const char* const LBL_PRESET[PC_SIMPLE_ALL + 1] = { "Custom", "Original", "Low_Spec", "Normal", "High", "Ultra", "RT_Normal", "RT_High", "RT_Ultra" };
++static const char* const LBL_PRESET[PC_SIMPLE_ALL + 1] = { "Custom", "Original", "Low_Spec", "Performance", "Normal", "High", "Ultra", "RT_Normal", "RT_High", "RT_Ultra" };
+ 
+ static const int RES_W[] = { 640, 1280, 1366, 1600, 1920, 2560, 3840 };
+ static const int RES_H[] = { 480,  720,  768,  900, 1080, 1440, 2160 };
+@@ -1140,7 +1140,7 @@ const char* PcOpt_QuickExtraLabel(int which, char* buf, int bufsz)
+      * keep their own, and the row edits the one for the camera in use. */
+     case QO_X_PRESET: {
+         static const char* const names[PC_SIMPLE_ALL + 1] = {
+-            "Custom", "Original", "Enhanced: Low Spec", "Enhanced: Normal", "Enhanced: High Quality",
++            "Custom", "Original", "Enhanced: Low Spec", "Enhanced: Performance", "Enhanced: Normal", "Enhanced: High Quality",
+             "Enhanced: Ultra Quality", "Enhanced: RT Normal", "Enhanced: RT High", "Enhanced: RT Ultra" };
+         return Pc_LangQuick(names[PcConfig_SimplePresetDetect() + 1]);
+     }
