@@ -232,10 +232,10 @@ source. There is no extra recompile step that uses the disc image:
 | `Play Silent Hill.bat`, `Silent Hill Launcher.bat` | Top-level launchers |
 | `Silent-Hill-PC/` | Ready-to-play port: `SilentHillPC.exe`, `SilentHillPC_Launcher.exe`, DLLs, `maps/`, `gamedata/` (put the `.bin` here), `licenses/`, `config.cfg` |
 | `upstream-sh1pc/` | Upstream source (decompilation + `pc_port/`), PsyCross and rcheevos submodules. A git submodule pinned to the upstream commit |
-| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, Release -O3 / x86-64-v3 build flags, RetroAchievements read lookup, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default) and `fmv-stretch-mode.patch` (movie stretch only) |
+| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, Release -O3 / x86-64-v3 build flags, RetroAchievements read lookup, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default), `psycross-local-changes.patch` (vblank wait without a busy spin in `PsyX_WaitForTimestep`) and `fmv-stretch-mode.patch` (movie stretch only) |
 | `screenshots/` | Captures from the running port: title, opening movie, streets, Air Screamer, Stretch mode with Perf OSD |
 | `msys2/msys64/` | Portable MSYS2 with the MinGW-w64 build packages (gitignored; make it with `scripts/setup_msys2.sh`) |
-| `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` |
+| `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` and `patches/psycross-local-changes.patch` to its PsyCross submodule |
 | `scripts/import_disc.sh` | Extract the Redump zip into `gamedata` |
 | `scripts/setup_msys2.sh` | Download portable MSYS2 into `msys2/msys64` and install the build packages |
 | `scripts/rebuild.sh` | Rebuild from source with the portable MSYS2 |
@@ -291,6 +291,15 @@ The local changes to upstream source are:
   `Pc_RaReadMemory` binary-searches the sorted region table instead of scanning
   all 1,600+ entries on every read (the Phase 2 sampling profile put 7% of
   process CPU in that loop). The built-in fallback map is sorted as well;
+- the PsyCross vblank wait (`pc_port/PsyCross/src/PsyX_main.cpp` and
+  `src/render/PsyX_framegen.inc`, saved as `patches/psycross-local-changes.patch`):
+  `PsyX_WaitForTimestep` waited in a busy loop (`YieldProcessor`) and held a full
+  CPU core while the game waited for the next vblank tick. The interrupt thread
+  now sets an event on each tick. The wait sleeps on that event, or on a
+  high-resolution waitable timer when a synthesized frame of the frame
+  interpolation is due first. The old spin loop stays as fallback when the event
+  cannot be created, and for the last part of the wait when no sub-millisecond
+  timer exists;
 - the default `fps_display = 0` entry and notes in `pc_port/config.cfg` (also
   embedded in the launcher as its default config).
 

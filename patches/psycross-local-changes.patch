@@ -1,0 +1,140 @@
+diff --git a/src/PsyX_main.cpp b/src/PsyX_main.cpp
+index 2b1178c..9bd80ad 100644
+--- a/src/PsyX_main.cpp
++++ b/src/PsyX_main.cpp
+@@ -122,6 +122,14 @@ SDL_Thread* g_intrThread = NULL;
+ SDL_mutex* g_intrMutex = NULL;
+ volatile char g_stopIntrThread = 0;
+ 
++#ifdef _WIN32
++/* Vblank wake-up for PsyX_WaitForTimestep: the interrupt thread signals the
++ * event on every vblank tick. The wait also sleeps on the high-resolution
++ * timer for the next synthesized frame of the frame interpolation. */
++static HANDLE s_vblEvent = NULL;
++static HANDLE s_waitTimer = NULL;
++#endif
++
+ #if defined(_LANGUAGE_C_PLUS_PLUS)||defined(__cplusplus)||defined(c_plusplus)
+ extern "C" {
+ #endif
+@@ -305,6 +313,10 @@ int intrThreadMain(void* data)
+ 
+ 			// do vblank events
+ 			g_psxSysCounters[PsxCounter_VBLANK]++;
++#ifdef _WIN32
++			if (s_vblEvent != NULL)
++				SetEvent(s_vblEvent);
++#endif
+ 
+ 			nextVbl += timestep;
+ 			if (nextVbl <= now)
+@@ -366,6 +378,11 @@ static int PsyX_Sys_InitialiseCore()
+ 	Util_InitHPCTimer(&g_vblTimer);
+ #else
+ 
++#ifdef _WIN32
++	s_vblEvent  = CreateEventW(NULL, FALSE, FALSE, NULL);
++	s_waitTimer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
++#endif
++
+ 	g_intrThread = SDL_CreateThread(intrThreadMain, "psyX_intr", NULL);
+ 
+ 	if (NULL == g_intrThread)
+@@ -1135,6 +1152,7 @@ extern "C" void GR_TextLayerComposite(void);
+ 
+ extern "C" int  GR_FrameInterp_Present(void);
+ extern "C" void GR_FrameInterp_Pump(void);
++extern "C" double GR_FrameInterp_NextDueSec(void);
+ 
+ void PsyX_EndScene()
+ {
+@@ -1504,6 +1522,52 @@ void PsyX_WaitForTimestep(int count)
+ 		static int swapLastVbl = 0;
+ 
+ 		int vbl;
++#ifdef _WIN32
++		/* The spin loop below held a full core for the whole wait. Sleep on
++		 * the interrupt thread's vblank event instead, and on the
++		 * high-resolution timer while a synthesized frame of the frame
++		 * interpolation is due before the next tick. */
++		if (s_vblEvent != NULL)
++		{
++			for (;;)
++			{
++				double dueSec;
++
++				GR_FrameInterp_Pump();
++				vbl = PsyX_Sys_GetVBlankCount();
++				if (vbl - swapLastVbl >= count)
++					break;
++
++				dueSec = GR_FrameInterp_NextDueSec();
++				if (dueSec >= 0.0)
++				{
++					if (s_waitTimer != NULL)
++					{
++						LARGE_INTEGER dueTime;
++						HANDLE handles[2];
++
++						dueTime.QuadPart = -(LONGLONG)(dueSec * 1e7);
++						if (dueTime.QuadPart >= 0)
++							dueTime.QuadPart = -1; /* due now */
++						if (SetWaitableTimer(s_waitTimer, &dueTime, 0, NULL, NULL, FALSE))
++						{
++							handles[0] = s_vblEvent;
++							handles[1] = s_waitTimer;
++							WaitForMultipleObjects(2, handles, FALSE, INFINITE);
++							CancelWaitableTimer(s_waitTimer);
++							continue;
++						}
++					}
++					/* No sub-millisecond timer: spin until it is due. */
++					IntrCpuRelax();
++					continue;
++				}
++				WaitForSingleObject(s_vblEvent, INFINITE);
++			}
++			swapLastVbl = PsyX_Sys_GetVBlankCount();
++			return;
++		}
++#endif
+ 		do
+ 		{
+ #ifdef __EMSCRIPTEN__
+diff --git a/src/render/PsyX_framegen.inc b/src/render/PsyX_framegen.inc
+index bf829e7..8eb842e 100644
+--- a/src/render/PsyX_framegen.inc
++++ b/src/render/PsyX_framegen.inc
+@@ -812,6 +812,25 @@ extern "C" void GR_FrameInterp_Pump(void)
+ 	s_fgQueueNext = due + 1;
+ }
+ 
++/* Seconds until the next synthesized frame should be shown, or a negative value
++ * when none is queued. The game's vblank wait sleeps on a timer for this while
++ * it waits, so the synthesized frames still go out on time. */
++extern "C" double GR_FrameInterp_NextDueSec(void)
++{
++	Uint64 now;
++	Uint64 due;
++
++	if (s_fgQueueNext <= 0 || s_fgQueueNext > s_fgQueueTotal || begin_scene_flag)
++		return -1.0;
++
++	now = SDL_GetPerformanceCounter();
++	due = GR_FgDue(s_fgQueueNext);
++	if (due <= now)
++		return 0.0;
++
++	return (double)(due - now) / (double)SDL_GetPerformanceFrequency();
++}
++
+ /* End of a tick. Returns 1 when it presented the frame itself, 0 when the
+  * caller should post-process and swap as usual. */
+ extern "C" int GR_FrameInterp_Present(void)
+@@ -851,5 +870,6 @@ extern "C" void PsyX_FrameInterp_CaptureWorld(const short* rot, const int* trans
+ extern "C" void PsyX_FrameInterp_SetActors(const int* xyz, const int* ids, int count) {}
+ extern "C" int  GR_FrameInterp_Present(void) { return 0; }
+ extern "C" void GR_FrameInterp_Pump(void) {}
++extern "C" double GR_FrameInterp_NextDueSec(void) { return -1.0; }
+ 
+ #endif
