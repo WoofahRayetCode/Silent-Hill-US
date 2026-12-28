@@ -101,6 +101,631 @@ index 2b1178c..9bd80ad 100644
  		do
  		{
  #ifdef __EMSCRIPTEN__
+diff --git a/src/gpu/PsyX_GPU.cpp b/src/gpu/PsyX_GPU.cpp
+index 2b8a6ea..a123ca1 100644
+--- a/src/gpu/PsyX_GPU.cpp
++++ b/src/gpu/PsyX_GPU.cpp
+@@ -1616,26 +1616,7 @@ extern "C" void PsyX_ClearGteDepthTable(void)
+ 	g_primUnfilteredNext = nullptr;
+ }
+ 
+-static unsigned char PsyX_LookupGteAlpha(const void* prim)
+-{
+-	uintptr_t key = (uintptr_t)prim;
+-	int slot = (int)((key >> 2) & SZ_TABLE_MASK);
+-	for (int i = 0; i < 16; i++) {
+-		int s = (slot + i) & SZ_TABLE_MASK;
+-		if (SZ_KEY(s) == key)
+-			/* Gen-validate ALWAYS (unlike the depths lookup's PGXP-gated
+-			 * check): arm and consume are same-frame, so a match from an
+-			 * earlier gen is a reused packet address, not this prim. Without
+-			 * this, a decal's fade alpha from gameplay attached itself to
+-			 * whatever landed on that address later -- the load screen drew
+-			 * Harry semi-transparent, ghosting over the uncleared background. */
+-			return (g_szTable[s].gen == s_pgxpGen) ? g_szTable[s].alpha : 255;
+-		if (SZ_KEY(s) == 0) break;
+-	}
+-	return 255;
+-}
+-
+-static bool PsyX_LookupGteDepths(const void* prim, uint32_t* sz, unsigned char* kindOut = nullptr)
++static bool PsyX_LookupGteDepths(const void* prim, uint32_t* sz, unsigned char* kindOut = nullptr, unsigned char* alphaOut = nullptr)
+ {
+ 	uintptr_t key = (uintptr_t)prim;
+ 	int slot = (int)((key >> 2) & SZ_TABLE_MASK);
+@@ -1653,6 +1634,15 @@ static bool PsyX_LookupGteDepths(const void* prim, uint32_t* sz, unsigned char*
+ 			sz[0] = g_szTable[s].sz[0]; sz[1] = g_szTable[s].sz[1];
+ 			sz[2] = g_szTable[s].sz[2]; sz[3] = g_szTable[s].sz[3];
+ 			if (kindOut) *kindOut = g_szTable[s].kind;
++			/* Same entry, same probe: alpha rides along instead of a second
++			 * lookup. Gen-validate ALWAYS (unlike the depths lookup's PGXP-gated
++			 * check): arm and consume are same-frame, so a match from an
++			 * earlier gen is a reused packet address, not this prim. Without
++			 * this, a decal's fade alpha from gameplay attached itself to
++			 * whatever landed on that address later -- the load screen drew
++			 * Harry semi-transparent, ghosting over the uncleared background. */
++			if (alphaOut)
++				*alphaOut = (g_szTable[s].gen == s_pgxpGen) ? g_szTable[s].alpha : 255;
+ 			s_lastLookupFar = g_szTable[s].far;
+ 			return true;
+ 		}
+@@ -1706,7 +1696,8 @@ static void ApplyGtePerVertexDepthImpl(GrVertex* vertex, const P_TAG* polyTag, b
+ 	}
+ 	uint32_t sz[4];
+ 	unsigned char kind = SZ_KIND_NONE;
+-	if (!PsyX_LookupGteDepths(polyTag, sz, &kind))
++	unsigned char alpha = 255;
++	if (!PsyX_LookupGteDepths(polyTag, sz, &kind, &alpha))
+ 	{
+ 		if (g_PsxUsePgxp) s_dbgParseMiss++;
+ 		return;
+@@ -1724,7 +1715,7 @@ static void ApplyGtePerVertexDepthImpl(GrVertex* vertex, const P_TAG* polyTag, b
+ 	 * function, and every one of them writes a = 255, which silently stomped
+ 	 * the first version of this. Stashed instead; the colour builders consume
+ 	 * it (s_primAlphaPending) and reset it to 255. */
+-	s_primAlphaPending = (g_PsxPgxpDbg & 4) ? 255 : PsyX_LookupGteAlpha(polyTag);
++	s_primAlphaPending = (g_PsxPgxpDbg & 4) ? 255 : alpha;
+ 
+ 
+ 	float sv0, sv1, sv2, sv3 = 0.0f;
+diff --git a/src/gte/PsyX_GTE.cpp b/src/gte/PsyX_GTE.cpp
+index 5652959..2e2e95b 100644
+--- a/src/gte/PsyX_GTE.cpp
++++ b/src/gte/PsyX_GTE.cpp
+@@ -50,41 +50,16 @@ static int m_sf;
+ static long long m_mac0;
+ static long long m_mac3;
+ 
+-unsigned int gte_leadingzerocount(unsigned int lzcs) 
++/* Bit-exact equivalent of the old De Bruijn bit scan; on x86-64-v3 this is
++ * one lzcnt instead of the shift chain + table lookup. */
++static inline unsigned int gte_leadingzerocount_inl(unsigned int lzcs)
+ {
+-#if 0 // OLD AND SLOW WAY
+-	unsigned int lzcr = 0;
+-
+-	if ((lzcs & 0x80000000) == 0)
+-		lzcs = ~lzcs;
+-
+-	while ((lzcs & 0x80000000) != 0) {
+-		lzcr++;
+-		lzcs <<= 1;
+-	}
+-
+-	return lzcr;
+-#endif
+-
+-	if (!lzcs)
+-		return 32;
+-
+-	// perform fast bit scan
+-
+-	unsigned int lzcr = lzcs;
+-	static char debruijn32[32] = {
+-        0, 31, 9, 30, 3, 8, 13, 29, 2, 5, 7, 21, 12, 24, 28, 19,
+-        1, 10, 4, 14, 6, 22, 25, 20, 11, 15, 23, 26, 16, 27, 17, 18
+-    };
+-
+-	lzcr |= lzcr >> 1;
+-	lzcr |= lzcr >> 2;
+-	lzcr |= lzcr >> 4;
+-	lzcr |= lzcr >> 8;
+-	lzcr |= lzcr >> 16;
+-	lzcr++;
++	return lzcs ? (unsigned int)__builtin_clz(lzcs) : 32u;
++}
+ 
+-    return debruijn32[lzcr * 0x076be629 >> 27];
++unsigned int gte_leadingzerocount(unsigned int lzcs)
++{
++	return gte_leadingzerocount_inl(lzcs);
+ }
+ 
+ int LIM(int value, int max, int min, unsigned int flag) {
+@@ -121,7 +96,7 @@ int BOUNDS(/*int44*/long long value, int max_flag, int min_flag) {
+ 	return int(gte_shift(value/*.value()*/, m_sf));
+ }
+ 
+-unsigned int gte_divide(unsigned short numerator, unsigned short denominator)
++static inline unsigned int gte_divide_inl(unsigned short numerator, unsigned short denominator)
+ {
+ 	if (numerator < (denominator * 2))
+ 	{
+@@ -146,7 +121,7 @@ unsigned int gte_divide(unsigned short numerator, unsigned short denominator)
+ 			0x00
+ 		};
+ 
+-		int shift = gte_leadingzerocount(denominator) - 16;
++		int shift = (int)gte_leadingzerocount_inl(denominator) - 16;
+ 
+ 		int r1 = (denominator << shift) & 0x7fff;
+ 		int r2 = table[((r1 + 0x40) >> 7)] + 0x101;
+@@ -159,6 +134,11 @@ unsigned int gte_divide(unsigned short numerator, unsigned short denominator)
+ 	return 0xffffffff;
+ }
+ 
++unsigned int gte_divide(unsigned short numerator, unsigned short denominator)
++{
++	return gte_divide_inl(numerator, denominator);
++}
++
+ /* Setting bits 12 & 19-22 in FLAG does not set bit 31 */
+ 
+ int A1(/*int44*/long long a) { return BOUNDS(a, (1 << 31) | (1 << 30), (1 << 31) | (1 << 27)); }
+@@ -723,10 +703,11 @@ extern "C" void PGXP_MatrixStoreColumn(void* columnPtr) {
+ 	}
+ }
+ 
+-int GTE_RotTransPers(int idx, int lm)
++/* Whole-map far override, PGXP precise FIFO and view-space FIFO. Kept out of
++ * the plain integer path so that path does not save floating point state or
++ * pay for this code when all three consumers are off. */
++static __attribute__((noinline)) void GTE_RotTransPersPost(int idx)
+ {
+-	int h_over_sz3;
+-
+ 	/* Whole-map far override: carries the unclamped re-projection of this vertex
+ 	 * (computed once below) into the PGXP FIFO so PGXP-on gets correct far screen
+ 	 * pos + depth too. wmFarHit stays false on the legacy path. */
+@@ -734,22 +715,6 @@ int GTE_RotTransPers(int idx, int lm)
+ 	double wmFarX = 0.0, wmFarY = 0.0;
+ 	float  wmFarW = 0.0f;
+ 
+-	C2_MAC1 = A1(/*int44*/(long long)((long long)C2_TRX << 12) + (C2_R11 * VX(idx)) + (C2_R12 * VY(idx)) + (C2_R13 * VZ(idx)));
+-	C2_MAC2 = A2(/*int44*/(long long)((long long)C2_TRY << 12) + (C2_R21 * VX(idx)) + (C2_R22 * VY(idx)) + (C2_R23 * VZ(idx)));
+-	C2_MAC3 = A3(/*int44*/(long long)((long long)C2_TRZ << 12) + (C2_R31 * VX(idx)) + (C2_R32 * VY(idx)) + (C2_R33 * VZ(idx)));
+-	C2_IR1 = Lm_B1(C2_MAC1, lm);
+-	C2_IR2 = Lm_B2(C2_MAC2, lm);
+-	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
+-	C2_SZ0 = C2_SZ1;
+-	C2_SZ1 = C2_SZ2;
+-	C2_SZ2 = C2_SZ3;
+-	C2_SZ3 = Lm_D(m_mac3, 1);
+-	h_over_sz3 = Lm_E(gte_divide(C2_H, C2_SZ3));
+-	C2_SXY0 = C2_SXY1;
+-	C2_SXY1 = C2_SXY2;
+-	C2_SX2 = Lm_G1(F((long long)C2_OFX + ((long long)C2_IR1 * h_over_sz3)) >> 16);
+-	C2_SY2 = Lm_G2(F((long long)C2_OFY + ((long long)C2_IR2 * h_over_sz3)) >> 16);
+-
+ 	/* Whole-map far re-projection. The standard path above divides IR1/IR2 (view
+ 	 * X/Y clamped to s16) by SZ3 (view depth clamped to 0xffff), so beyond the
+ 	 * clamp the projection freezes. C2_MAC1/C2_MAC2 are the UNCLAMPED analogs of
+@@ -892,17 +857,90 @@ int GTE_RotTransPers(int idx, int lm)
+ 		s_vsFifoH[0] = s_vsFifoH[1]; s_vsFifoH[1] = s_vsFifoH[2];
+ 		s_vsFifoH[2] = (float)C2_H;
+ 	}
++}
++
++static __attribute__((always_inline)) inline int GTE_RotTransPersCore(int idx, int lm)
++{
++	const int vx = VX(idx);
++	const int vy = VY(idx);
++	const int vz = VZ(idx);
++	int h_over_sz3;
+ 
++	C2_MAC1 = A1(/*int44*/(long long)((long long)C2_TRX << 12) + (C2_R11 * vx) + (C2_R12 * vy) + (C2_R13 * vz));
++	C2_MAC2 = A2(/*int44*/(long long)((long long)C2_TRY << 12) + (C2_R21 * vx) + (C2_R22 * vy) + (C2_R23 * vz));
++	C2_MAC3 = A3(/*int44*/(long long)((long long)C2_TRZ << 12) + (C2_R31 * vx) + (C2_R32 * vy) + (C2_R33 * vz));
++	C2_IR1 = Lm_B1(C2_MAC1, lm);
++	C2_IR2 = Lm_B2(C2_MAC2, lm);
++	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
++	C2_SZ0 = C2_SZ1;
++	C2_SZ1 = C2_SZ2;
++	C2_SZ2 = C2_SZ3;
++	C2_SZ3 = Lm_D(m_mac3, 1);
++	h_over_sz3 = Lm_E(gte_divide_inl(C2_H, C2_SZ3));
++	C2_SXY0 = C2_SXY1;
++	C2_SXY1 = C2_SXY2;
++	C2_SX2 = Lm_G1(F((long long)C2_OFX + ((long long)C2_IR1 * h_over_sz3)) >> 16);
++	C2_SY2 = Lm_G2(F((long long)C2_OFY + ((long long)C2_IR2 * h_over_sz3)) >> 16);
++
++	return h_over_sz3;
++}
++
++static inline int GTE_RotTransPersImpl(int idx, int lm)
++{
++	const int h_over_sz3 = GTE_RotTransPersCore(idx, lm);
++	if (g_PsxWholeMapFar || g_PsxUsePgxp || GR_NeedViewSpaceData())
++		GTE_RotTransPersPost(idx);
+ 	return h_over_sz3;
+ }
+ 
++int GTE_RotTransPers(int idx, int lm)
++{
++	return GTE_RotTransPersImpl(idx, lm);
++}
++
++static int GTE_operatorSlow(int op);
++
+ int GTE_operator(int op)
++{
++	const int code = gteop(op);
++	const int funct = GTE_FUNCT(code);
++
++	if (funct == 0x00 || funct == 0x01 || funct == 0x30)
++	{
++#ifdef GTE_LOG
++		if (funct == 0x30) GTELOG("%08x RTPT", op);
++		else GTELOG("%08x RTPS", op);
++#endif
++		const int lm = GTE_LM(code);
++		m_sf = GTE_SF(code);
++		C2_FLAG = 0;
++
++		int h_over_sz3;
++		if (funct == 0x30)
++		{
++			h_over_sz3 = GTE_RotTransPersImpl(0, lm);
++			h_over_sz3 = GTE_RotTransPersImpl(1, lm);
++			h_over_sz3 = GTE_RotTransPersImpl(2, lm);
++		}
++		else
++		{
++			h_over_sz3 = GTE_RotTransPersImpl(0, lm);
++		}
++
++		C2_MAC0 = int(F((long long)C2_DQB + ((long long)C2_DQA * h_over_sz3)));
++		C2_IR0 = Lm_H(m_mac0, 1);
++		return 1;
++	}
++
++	return GTE_operatorSlow(op);
++}
++
++static int GTE_operatorSlow(int op)
+ {
+ 	int v;
+ 	int lm;
+ 	int cv;
+ 	int mx;
+-	int h_over_sz3 = 0;
+ 
+ 	lm = GTE_LM(gteop(op));
+ 	m_sf = GTE_SF(gteop(op));
+@@ -911,18 +949,6 @@ int GTE_operator(int op)
+ 
+ 	switch (GTE_FUNCT(gteop(op)))
+ 	{
+-	case 0x00:
+-	case 0x01:
+-#ifdef GTE_LOG
+-		GTELOG("%08x RTPS", op);
+-#endif
+-		h_over_sz3 = GTE_RotTransPers(0, lm);
+-
+-		C2_MAC0 = int(F((long long)C2_DQB + ((long long)C2_DQA * h_over_sz3)));
+-		C2_IR0 = Lm_H(m_mac0, 1);
+-
+-		return 1;
+-
+ 	case 0x06:
+ #ifdef GTE_LOG
+ 		GTELOG("%08x NCLIP", op);
+@@ -1281,18 +1307,6 @@ int GTE_operator(int op)
+ 		C2_OTZ = Lm_D(m_mac0, 1);
+ 		return 1;
+ 
+-	case 0x30:
+-#ifdef GTE_LOG
+-		GTELOG("%08x RTPT", op);
+-#endif
+-
+-		for (v = 0; v < 3; v++)
+-			h_over_sz3 = GTE_RotTransPers(v, lm);
+-
+-		C2_MAC0 = int(F((long long)C2_DQB + ((long long)C2_DQA * h_over_sz3)));
+-		C2_IR0 = Lm_H(m_mac0, 1);
+-		return 1;
+-
+ 	case 0x3d:
+ #ifdef GTE_LOG
+ 		GTELOG("%08x GPF", op);
+diff --git a/src/psx/inline_c.c b/src/psx/inline_c.c
+index 5769c74..d94f4ca 100644
+--- a/src/psx/inline_c.c
++++ b/src/psx/inline_c.c
+@@ -3,76 +3,116 @@
+ #include "psx/gtereg.h"
+ #include "../gte/PsyX_GTE.h"
+ 
+-unsigned int MFC2(int reg)
++/*
++ * Register access fast paths.
++ *
++ * The GTE-heavy game code calls these on every vertex, so each one keeps the
++ * common case branch-light and free of calls (no stack frame):
++ *   - MFC2/MFC2_S: one kind byte per register, selected with a conditional
++ *     move instead of a switch, and IRGB/ORGB/SXYP moved to a cold helper.
++ *   - MTC2/MTC2_S, CTC2/CTC2_S: one special-case table check, then a store;
++ *     the register side effects (FIFO shifts, IR packing, LZCR, FLAG) live in
++ *     a cold helper.
++ * Register numbers 0..31 are assumed, as in the original switch.
++ */
++
++enum {
++	MFC2_RAW = 0,    /* return the register as it is */
++	MFC2_SEXT16 = 1, /* sign-extend the low 16 bits and store back (sw.l) */
++	MFC2_ZEXT16 = 2, /* zero-extend the low 16 bits and store back (w.l) */
++	MFC2_SXYP = 3,   /* SXYP = SXY2 */
++	MFC2_IRGB = 4    /* IRGB/ORGB computed from IR1..IR3 */
++};
++
++static const unsigned char s_mfc2Kind[32] = {
++	/*  0 VXY0   */ MFC2_RAW,
++	/*  1 VZ0    */ MFC2_SEXT16,
++	/*  2 VXY1   */ MFC2_RAW,
++	/*  3 VZ1    */ MFC2_SEXT16,
++	/*  4 VXY2   */ MFC2_RAW,
++	/*  5 VZ2    */ MFC2_SEXT16,
++	/*  6 RGB    */ MFC2_RAW,
++	/*  7 OTZ    */ MFC2_ZEXT16,
++	/*  8 IR0    */ MFC2_SEXT16,
++	/*  9 IR1    */ MFC2_SEXT16,
++	/* 10 IR2    */ MFC2_SEXT16,
++	/* 11 IR3    */ MFC2_SEXT16,
++	/* 12 SXY0   */ MFC2_RAW,
++	/* 13 SXY1   */ MFC2_RAW,
++	/* 14 SXY2   */ MFC2_RAW,
++	/* 15 SXYP   */ MFC2_SXYP,
++	/* 16 SZ0    */ MFC2_ZEXT16,
++	/* 17 SZ1    */ MFC2_ZEXT16,
++	/* 18 SZ2    */ MFC2_ZEXT16,
++	/* 19 SZ3    */ MFC2_ZEXT16,
++	/* 20 RGB0   */ MFC2_RAW,
++	/* 21 RGB1   */ MFC2_RAW,
++	/* 22 RGB2   */ MFC2_RAW,
++	/* 23 RES1   */ MFC2_RAW,
++	/* 24 MAC0   */ MFC2_RAW,
++	/* 25 MAC1   */ MFC2_RAW,
++	/* 26 MAC2   */ MFC2_RAW,
++	/* 27 MAC3   */ MFC2_RAW,
++	/* 28 IRGB   */ MFC2_IRGB,
++	/* 29 ORGB   */ MFC2_IRGB,
++	/* 30 LZCS   */ MFC2_RAW,
++	/* 31 LZCR   */ MFC2_RAW
++};
++
++/* LIM(value, 0x1f, 0, 0) with the flag argument zero (no FLAG change). */
++static inline int mfc2_irgb_component(int v)
+ {
+-	switch (reg) {
+-	case 1:
+-	case 3:
+-	case 5:
+-	case 8:
+-	case 9:
+-	case 10:
+-	case 11:
+-		gteRegs.CP2D.p[reg].d = (int)gteRegs.CP2D.p[reg].sw.l;
+-		break;
+-
+-	case 7:
+-	case 16:
+-	case 17:
+-	case 18:
+-	case 19:
+-		gteRegs.CP2D.p[reg].d = (unsigned int)gteRegs.CP2D.p[reg].w.l;
+-		break;
++	if (v > 0x1f)
++		return 0x1f;
++	if (v < 0)
++		return 0;
++	return v;
++}
+ 
+-	case 15:
+-		gteRegs.CP2D.p[reg].d = C2_SXY2;
+-		break;
++static __attribute__((noinline)) unsigned int MFC2_Special(int reg)
++{
++	unsigned int v;
+ 
+-	case 28:
+-	case 29:
+-		gteRegs.CP2D.p[reg].d = LIM(C2_IR1 >> 7, 0x1f, 0, 0) | (LIM(C2_IR2 >> 7, 0x1f, 0, 0) << 5) | (LIM(C2_IR3 >> 7, 0x1f, 0, 0) << 10);
+-		break;
++	if (reg == 15) {
++		gteRegs.CP2D.p[15].d = gteRegs.CP2D.p[14].d;
++		return gteRegs.CP2D.p[15].d;
+ 	}
+ 
+-	return gteRegs.CP2D.p[reg].d;
++	/* reg 28 (IRGB) or 29 (ORGB) */
++	v = (unsigned int)(mfc2_irgb_component(C2_IR1 >> 7)
++		| (mfc2_irgb_component(C2_IR2 >> 7) << 5)
++		| (mfc2_irgb_component(C2_IR3 >> 7) << 10));
++	gteRegs.CP2D.p[reg].d = v;
++	return v;
+ }
+ 
+-int MFC2_S(int reg)
++unsigned int MFC2(int reg)
+ {
+-	// FIXME: Is that modifiers should be signed too?
+-	switch (reg) {
+-	case 1:
+-	case 3:
+-	case 5:
+-	case 8:
+-	case 9:
+-	case 10:
+-	case 11:
+-		gteRegs.CP2D.p[reg].d = (int)gteRegs.CP2D.p[reg].sw.l;
+-		break;
+-
+-	case 7:
+-	case 16:
+-	case 17:
+-	case 18:
+-	case 19:
+-		gteRegs.CP2D.p[reg].d = (unsigned int)gteRegs.CP2D.p[reg].w.l;
+-		break;
+-
+-	case 15:
+-		gteRegs.CP2D.p[reg].d = C2_SXY2;
+-		break;
+-
+-	case 28:
+-	case 29:
+-		gteRegs.CP2D.p[reg].d = LIM(C2_IR1 >> 7, 0x1f, 0, 0) | (LIM(C2_IR2 >> 7, 0x1f, 0, 0) << 5) | (LIM(C2_IR3 >> 7, 0x1f, 0, 0) << 10);
+-		break;
+-	}
++	const unsigned int kind = s_mfc2Kind[reg];
++	unsigned int v, lo, sext, out;
++
++	if (kind >= MFC2_SXYP)
++		return MFC2_Special(reg);
++
++	v = gteRegs.CP2D.p[reg].d;
++	lo = v & 0xffffu;
++	sext = (unsigned int)(int)(short)lo;
++	out = (kind == MFC2_RAW) ? v : (kind == MFC2_SEXT16) ? sext : lo;
++	gteRegs.CP2D.p[reg].d = out;
++	return out;
++}
+ 
+-	return gteRegs.CP2D.p[reg].sd;
++int MFC2_S(int reg)
++{
++	return (int)MFC2(reg);
+ }
+ 
+-void MTC2(unsigned int value, int reg) {
++static const unsigned char s_mtc2Special[32] = {
++	[15] = 1, [28] = 1, [30] = 1, [31] = 1
++};
++
++static __attribute__((noinline)) void MTC2_Special(unsigned int value, int reg)
++{
+ 	switch (reg) {
+ 	case 15:
+ 		C2_SXY0 = C2_SXY1;
+@@ -97,73 +137,62 @@ void MTC2(unsigned int value, int reg) {
+ 	gteRegs.CP2D.p[reg].d = value;
+ }
+ 
+-void MTC2_S(int value, int reg) {
+-	switch (reg) {
+-	case 15:
+-		C2_SXY0 = C2_SXY1;
+-		C2_SXY1 = C2_SXY2;
+-		C2_SXY2 = value;
+-		break;
+-
+-	case 28:
+-		C2_IR1 = (value & 0x1f) << 7;
+-		C2_IR2 = (value & 0x3e0) << 2;
+-		C2_IR3 = (value & 0x7c00) >> 3;
+-		break;
+-
+-	case 30:
+-		C2_LZCR = gte_leadingzerocount(value);
+-		break;
+-
+-	case 31:
++void MTC2(unsigned int value, int reg)
++{
++	if (s_mtc2Special[reg] == 0) {
++		gteRegs.CP2D.p[reg].d = value;
+ 		return;
+ 	}
++	MTC2_Special(value, reg);
++}
+ 
+-	gteRegs.CP2D.p[reg].sd = value;
++void MTC2_S(int value, int reg)
++{
++	MTC2((unsigned int)value, reg);
+ }
+ 
+-void CTC2(unsigned int value, int reg) {
+-	switch (reg) {
+-	case 4:
+-	case 12:
+-	case 20:
+-	case 26:
+-	case 27:
+-	case 29:
+-	case 30:
+-		value = (int)(short)value;
+-		break;
++enum {
++	CTC2_RAW = 0,    /* store as it is */
++	CTC2_SEXT16 = 1, /* store (int)(short)value (cases 4,12,20,26,27,29,30) */
++	CTC2_FLAG = 2    /* FLAG register (case 31): mask and error bit */
++};
++
++static const unsigned char s_ctc2Kind[32] = {
++	/*  0 */ CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW,
++	/*  4 */ CTC2_SEXT16,
++	/*  5 */ CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW,
++	/*  9 */ CTC2_RAW, CTC2_RAW, CTC2_RAW,
++	/* 12 */ CTC2_SEXT16,
++	/* 13 */ CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW,
++	/* 20 */ CTC2_SEXT16,
++	/* 21 */ CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW, CTC2_RAW,
++	/* 26 */ CTC2_SEXT16, CTC2_SEXT16, CTC2_RAW, CTC2_SEXT16, CTC2_SEXT16,
++	/* 31 */ CTC2_FLAG
++};
++
++void CTC2(unsigned int value, int reg)
++{
++	const unsigned int kind = s_ctc2Kind[reg];
+ 
+-	case 31:
+-		value = value & 0x7ffff000;
+-		if ((value & 0x7f87e000) != 0)
+-			value |= 0x80000000;
+-		break;
++	if (kind == CTC2_RAW) {
++		gteRegs.CP2C.p[reg].d = value;
++		return;
++	}
++
++	if (kind == CTC2_SEXT16) {
++		value = (unsigned int)(int)(short)value;
++	} else {
++		value = value & 0x7ffff000u;
++		if ((value & 0x7f87e000u) != 0)
++			value |= 0x80000000u;
+ 	}
+ 
+ 	gteRegs.CP2C.p[reg].d = value;
+ }
+ 
+-void CTC2_S(int value, int reg) {
+-	switch (reg) {
+-	case 4:
+-	case 12:
+-	case 20:
+-	case 26:
+-	case 27:
+-	case 29:
+-	case 30:
+-		value = (int)(short)value;
+-		break;
+-
+-	case 31:
+-		value = value & 0x7ffff000;
+-		if ((value & 0x7f87e000) != 0)
+-			value |= 0x80000000;
+-		break;
+-	}
+-
+-	gteRegs.CP2C.p[reg].sd = value;
++void CTC2_S(int value, int reg)
++{
++	CTC2((unsigned int)value, reg);
+ }
+ 
+ unsigned int CFC2(int reg)
+@@ -183,4 +212,4 @@ int CFC2_S(int reg)
+ int doCOP2(int op)
+ {
+ 	return GTE_operator(op);
+-}
+\ No newline at end of file
++}
 diff --git a/src/render/PsyX_framegen.inc b/src/render/PsyX_framegen.inc
 index bf829e7..8eb842e 100644
 --- a/src/render/PsyX_framegen.inc

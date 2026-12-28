@@ -232,7 +232,7 @@ source. There is no extra recompile step that uses the disc image:
 | `Play Silent Hill.bat`, `Silent Hill Launcher.bat` | Top-level launchers |
 | `Silent-Hill-PC/` | Ready-to-play port: `SilentHillPC.exe`, `SilentHillPC_Launcher.exe`, DLLs, `maps/`, `gamedata/` (put the `.bin` here), `licenses/`, `config.cfg` |
 | `upstream-sh1pc/` | Upstream source (decompilation + `pc_port/`), PsyCross and rcheevos submodules. A git submodule pinned to the upstream commit |
-| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, Release -O3 / x86-64-v3 build flags, RetroAchievements read lookup, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default), `psycross-local-changes.patch` (vblank wait without a busy spin in `PsyX_WaitForTimestep`) and `fmv-stretch-mode.patch` (movie stretch only) |
+| `patches/` | Local source changes: `silent-hill-pc-local-changes.patch` (Performance preset and preset defaults, Release -O3 / x86-64-v3 build flags, RetroAchievements read lookup, launcher Stretch + Perf OSD, movie stretch, performance overlay, config default), `psycross-local-changes.patch` (vblank wait without a busy spin in `PsyX_WaitForTimestep`; GTE hot-path speedups) and `fmv-stretch-mode.patch` (movie stretch only) |
 | `screenshots/` | Captures from the running port: title, opening movie, streets, Air Screamer, Stretch mode with Perf OSD |
 | `msys2/msys64/` | Portable MSYS2 with the MinGW-w64 build packages (gitignored; make it with `scripts/setup_msys2.sh`) |
 | `scripts/apply_patches.sh` | Apply `patches/silent-hill-pc-local-changes.patch` to `upstream-sh1pc/` and `patches/psycross-local-changes.patch` to its PsyCross submodule |
@@ -300,6 +300,14 @@ The local changes to upstream source are:
   interpolation is due first. The old spin loop stays as fallback when the event
   cannot be created, and for the last part of the wait when no sub-millisecond
   timer exists;
+- the PsyCross GTE hot paths (`pc_port/PsyCross/src/gte/PsyX_GTE.cpp`,
+  `src/psx/inline_c.c`, `src/gpu/PsyX_GPU.cpp`, same patch): inline leading-zero
+  count (`__builtin_clz`) and divide helpers; RTPS/RTPT load V0 once and run the
+  PGXP / view-space / whole-map post pass only when a consumer needs it;
+  `MFC2`/`MTC2`/`CTC2` (and their `_S` forms) use table-driven fast paths, with
+  cold helpers for the rare register side effects; and the per-prim GTE depth
+  and alpha lookup is one probe instead of two. Results stay bit-identical to the old code (randomized old-vs-new
+  register harness);
 - the default `fps_display = 0` entry and notes in `pc_port/config.cfg` (also
   embedded in the launcher as its default config).
 
